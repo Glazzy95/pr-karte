@@ -1,0 +1,3 @@
+daten/
+*.log*
+__pycache__/
