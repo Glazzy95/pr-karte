@@ -1,6 +1,7 @@
-"""test_pr_karte 2.0.0: Tests ohne Netz / offline tests: python -m unittest test_pr_karte"""
+"""test_pr_karte 2.2.0: Tests ohne Netz / offline tests: python -m unittest test_pr_karte"""
 
 import importlib.util
+import json
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
@@ -56,6 +57,101 @@ class Karte(unittest.TestCase):
             prs = karte.lade_repo("soundcraft", "2026-12-20T00:00:00Z")
         self.assertEqual([p["n"] for p in prs], [1])
         self.assertEqual(gh.call_count, 1)
+
+    def test_nachbarn(self):
+        dateien = {
+            "a#1": {"x.rs", "y.rs", "Cargo.lock"},
+            "a#2": {"x.rs", "Cargo.lock"},
+            "a#3": {"x.rs", "y.rs", "Cargo.lock"},
+            "a#4": {"Cargo.lock"},
+            "a#5": {"y.rs"},
+            "a#6": {"z.rs"},
+        }
+        meine, fremd = {"a#1", "a#6", "b#9"}, {"a#2", "a#3", "a#4", "b#1"}
+        nah = karte.finde_nachbarn(dateien, meine, fremd)
+        self.assertEqual([(x["id"], x["n"]) for x in nah["a#1"]], [("a#3", 3), ("a#2", 2), ("a#4", 1)])
+        with mock.patch.object(karte, "RAUSCH_AB", 3):
+            # Cargo.lock steht in vier PRs und zählt nicht; a#5 ist mein eigener, a#6 hat keinen Treffer
+            nah = karte.finde_nachbarn(dateien, meine, fremd)
+        self.assertEqual([(x["id"], x["n"]) for x in nah["a#1"]], [("a#3", 2), ("a#2", 1)])
+        self.assertEqual((list(nah), nah["a#1"][0]["dateien"]), (["a#1"], ["x.rs", "y.rs"]))
+        viele = {f"a#{n}": {f"{i}.rs" for i in range(9)} for n in range(1, 14)}
+        [nah] = karte.finde_nachbarn(viele, {"a#1"}, set(viele) - {"a#1"}).values()
+        self.assertEqual((len(nah), nah[0]["id"], nah[0]["n"], len(nah[0]["dateien"])), (10, "a#13", 9, 5))
+
+        seite = {"nodes": [{"number": 7, "files": {"nodes": [{"path": "x.rs"}]}}, {"number": 8, "files": None}, None]}
+        antwort = {"repository": {"pullRequests": {**seite, "pageInfo": {"hasNextPage": False}}}}
+        offen = {**karte.pr_kurz(pr(7)), "a": "ich"}
+        prs = {"soundcraft#7": offen, "soundcraft#8": karte.pr_kurz(pr(8))}
+        meine = [offen, {**offen, "n": 1, "s": "merged"}, {**offen, "r": "abgewählt"}]
+        with (
+            mock.patch.dict(karte.ich, login="ich"),
+            mock.patch.object(karte, "gh", return_value=antwort) as gh,
+            mock.patch.object(karte, "finde_nachbarn", return_value={}) as finde,
+        ):
+            karte.lade_nachbarn(meine, prs, {"soundcraft"})
+        self.assertEqual([a.kwargs["repo"] for a in gh.call_args_list], ["soundcraft"])
+        finde.assert_called_once_with(
+            {"soundcraft#7": {"x.rs"}, "soundcraft#8": set()}, {"soundcraft#7"}, {"soundcraft#8"}
+        )
+
+    def test_gemergt(self):
+        def knoten(n, u, m="2026-12-20T00:00:00Z"):
+            return {
+                "number": n,
+                "title": "T",
+                "mergedAt": m,
+                "updatedAt": u,
+                "author": None,
+                "closingIssuesReferences": {"nodes": []},
+            }
+
+        def seite(prs, mehr=True):
+            info = {"hasNextPage": mehr, "endCursor": "x"}
+            return {"repository": {"pullRequests": {"nodes": prs, "pageInfo": info}}}
+
+        neu, alt = "2026-12-24T00:00:00Z", "2026-12-01T00:00:00Z"
+        seiten = [seite([knoten(3, neu)]), seite([knoten(2, neu), knoten(1, alt)])]
+        with mock.patch.object(karte, "gh", side_effect=seiten) as gh:
+            prs = karte.lade_gemergt("soundcraft", "2026-12-11T00:00:00Z")
+        self.assertEqual(([p["n"] for p in prs], gh.call_count), ([3, 2], 2))
+        kopf = {"r": "soundcraft", "n": 3, "t": "T", "a": "ghost"}
+        self.assertEqual(prs[0], {**kopf, "bot": False, "m": "2026-12-20T00:00:00Z", "i": []})
+
+        def p(r, n, m):
+            return {"r": r, "n": n, "m": m}
+
+        bestand = [p("a", 1, "2026-12-01T00:00:00Z"), p("a", 2, "2026-12-15T00:00:00Z")]
+        geladen = {"a": [p("a", 2, "2026-12-15T00:00:00Z"), p("a", 3, "2026-12-24T00:00:00Z")], "b": []}
+        with mock.patch.object(karte, "lade_gemergt", side_effect=lambda r, ab: geladen[r]) as lade:
+            start = datetime(2026, 12, 25, 12, tzinfo=UTC)
+            liste = karte.sammle_gemergt(bestand, {"a": "2026-12-25T11:00:00Z"}, ["a", "b"], start)
+        # Ohne Stand alle 14 Tage, mit Stand nur das Neue; Älteres fällt heraus, Doppeltes steht einmal
+        aufrufe = [mock.call("a", "2026-12-25T10:55:00Z"), mock.call("b", "2026-12-11T12:00:00Z")]
+        self.assertEqual(sorted(lade.call_args_list), aufrufe)
+        self.assertEqual([x["n"] for x in liste], [3, 2])
+
+    def test_neue_felder_immer_da(self):
+        d = {"ich": "alt", "nachbarn": {"a#1": []}, "gemergt": [{"r": "a"}]}
+        repos = {"nodes": [], "pageInfo": {"hasNextPage": False}}
+        antwort = {"viewer": {"login": "neu"}, "rateLimit": {"remaining": 9}, "organization": {"repositories": repos}}
+        with (
+            mock.patch.dict(karte.ich),
+            mock.patch.dict(karte.takt),
+            mock.patch.object(karte, "gh", return_value=antwort),
+        ):
+            karte.lade_repos(d)
+        self.assertEqual(d["nachbarn"], {})
+        # Alter Bestand ohne die Felder
+        alt = {"prs": {}, "issues": [], "meine": [], "zeit": None}
+        seite = mock.Mock(path="/daten")
+        with (
+            mock.patch.object(karte, "lies_bestand", return_value=alt),
+            mock.patch.object(karte, "lies_einstellungen", return_value=None),
+        ):
+            karte.Dienst.do_GET(seite)
+        aus = json.loads(seite.antwort.call_args[0][1])
+        self.assertEqual((aus["nachbarn"], aus["gemergt"]), ({}, []))
 
     def test_issues(self):
         def quelle(n, state="OPEN", org="storytold"):
@@ -122,6 +218,47 @@ class Karte(unittest.TestCase):
             (e["s"], e["mein"], e["prs"]),
             ("doing", True, [{"id": "soundcraft#11", "a": karte.ich["login"]}]),
         )
+
+    def test_fehlerliste(self):
+        text = (
+            "| #1 | alt | crash | x | y | z |\n## Free\n| Issue | Bug | Severity | What is left |\n|---|---|---|---|\n"
+            "| #817 | Control: stall | wrong result | open since #2915 (storytold/winit#56) |\n"
+            "## Looks fixed on `main`\n| #5 | the handles work |\n| #708, #710 | old |\n## Rest\n- #3"
+        )
+        liste = karte.lies_fehlerliste(text)
+        self.assertEqual([(f["n"], f["behoben"]) for f in liste], [(817, False), (5, True), (708, True), (710, True)])
+        self.assertEqual((liste[0]["grad"], liste[0]["nennt"]), ("wrong result", [2915]))
+
+        def k(wer, text, zeit="2026-12-22", art="User"):
+            return {"author": {"login": wer, "__typename": art}, "body": text, "createdAt": zeit}
+
+        def stand(f, kommentare=(), state="OPEN", dazu=(), prs=None, vergeben=()):
+            i = {
+                "title": "T",
+                "state": state,
+                "assignees": {"nodes": [{"login": v} for v in vergeben]},
+                "closedByPullRequestsReferences": {"nodes": list(dazu)},
+                "comments": {"nodes": list(kommentare)},
+            }
+            return karte.bewerte_fehler(f, i, prs or {})
+
+        def zu(n, state="OPEN"):
+            return {"number": n, "state": state, "isDraft": False, "author": {"login": "x"}}
+
+        frei, behoben = liste[0], liste[1]
+        nimmt = k("anna", "I’ll take the second half")
+        self.assertEqual(stand(frei)["s"], "open")
+        self.assertEqual((stand(frei, [nimmt])["s"], stand(frei, [nimmt])["wer"]["a"]), ("claimed", "anna"))
+        self.assertEqual(stand(frei, [nimmt, k("anna", "Withdrawing my claim: I'll run it")])["s"], "open")
+        self.assertEqual(
+            stand(frei, [k("ben", "> I'll take this\nGo for it"), k("b", "I'll take it", art="Bot")])["s"], "open"
+        )
+        self.assertEqual(stand(frei, vergeben=["cleo"])["wer"]["a"], "cleo")
+        self.assertEqual(stand(frei, [nimmt], dazu=[zu(9)])["s"], "doing")
+        self.assertEqual(stand(frei, prs={2915: zu(2915, "MERGED")})["s"], "open")
+        self.assertEqual(stand(frei, prs={2915: zu(2915)})["prs"], [{"n": 2915, "a": "x", "entwurf": False}])
+        self.assertEqual((stand(behoben)["s"], stand(behoben)["t"]), ("fixed", "T"))
+        self.assertEqual(stand(behoben, state="CLOSED")["s"], "closed")
 
     def test_roadmap_texte(self):
         z = karte.lies_ziellinien("### 1. Trust\n- [ ] A\n- [x] B\n### 2. ASIO\n- [ ] C")

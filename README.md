@@ -11,6 +11,10 @@ A local page for contributors to the open-source Craft apps by ArtCraft (GitHub 
 | [![List of PRs and issues that need you, next to a list of new comments to read](bilder/for-me.png)](bilder/for-me.png) | [![SoundCraft roadmap with a progress bar and coloured work items in eight areas](bilder/roadmap.png)](bilder/roadmap.png) |
 | **Craft Status: what PRs still need, what to fix first** | **Map: one square per open PR** |
 | [![Bar of all open PRs by status, with the PRs ready for review and the most urgent issues](bilder/craft-status.png)](bilder/craft-status.png) | [![Open PRs as coloured squares: approved, changes requested, waiting for review, draft](bilder/map.png)](bilder/map.png) |
+| **Free to take: what you can start now** | **Merged: the last 14 days** |
+| [![Free work items on the left, PRs that need a review on the right](bilder/free-to-take.png)](bilder/free-to-take.png) | [![Merged PRs grouped by day, with author and time](bilder/merged.png)](bilder/merged.png) |
+| **Links: issues, PRs and people** | |
+| [![Issues on the left, the open PRs that close them in the middle, their authors on the right, joined by lines](bilder/links.png)](bilder/links.png) | |
 
 Click a picture to enlarge it. The page also has a light theme and a German version.
 
@@ -26,9 +30,12 @@ The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, 
 ## What you see
 
 - **For me:** your PRs, issues and threads that need you, plus PRs of others you take part in. Tick an item off with **Done**; it returns when something new happens.
-- **Roadmap:** SoundCraft shows Phase 1 with its work items, including the ones that are free to pick up. LoopCraft shows its milestones. Most other Craft apps show the readiness tables from their `ROADMAP.md`. Projects without such tables have no Roadmap tab.
+- **Roadmap:** SoundCraft shows Phase 1 with its work items, including the ones that are free to pick up. It also shows the bug list from soundcraft#2866 with the live state of each bug: free, maybe taken, PR open, looks fixed or closed. LoopCraft shows its milestones. Most other Craft apps show the readiness tables from their `ROADMAP.md`. Projects without such tables have no Roadmap tab.
 - **Craft Status:** what each PR still needs before it can be merged, and the most urgent issues.
-- **Map, People, Board, Links:** all open PRs as squares, by person, by status, and connected to their issues.
+- **Free to take:** work you can pick up: free work items, free bugs, PRs that need a review, and urgent issues without a PR.
+- **Merged:** the PRs merged in your projects in the last 14 days, newest first.
+- **Same files (in "For me"):** for each of your open PRs, the open PRs of others that change the same files. You see conflicts and double work early. Files that more than 20 open PRs change do not count, for example `Cargo.lock` or a changelog. The page reads the first 100 files of each PR and shows at most 10 PRs.
+- **Map, People, Board, Links:** all open PRs as squares, by person, by status, and connected to their issues. **Links** shows everyone's PRs that close an issue; **Only mine** shows just the issues and PRs that concern you.
 
 ## Good to know
 
@@ -47,6 +54,8 @@ The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, 
 
 ## Versions
 
+- 2.2.0 (2026-12-25): open PRs of others that change the same files as yours, tab "Free to take", tab "Merged" with the last 14 days, "Links" with everyone's PRs that close an issue.
+- 2.1.0 (2026-12-25): SoundCraft bug list with live state, copy as text for the issue.
 - 2.0.0 (2026-12-24): choose your projects, works with any GitHub login, roadmaps of more Craft apps, tick items off, PRs of others you take part in, free work items, whose turn it is.
 - 1.0.0 to 1.5.0 (2026-12-24): map, roadmap, Craft Status, "For me".
 
@@ -68,9 +77,12 @@ Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum B
 ### Was du siehst
 
 - **Für mich:** deine PRs, Issues und Gespräche, bei denen du dran bist, dazu PRs anderer, an denen du beteiligt bist. Mit **Erledigt** hakst du einen Punkt ab; er kommt zurück, sobald etwas Neues passiert.
-- **Roadmap:** SoundCraft zeigt Phase 1 mit ihren Arbeitspaketen, auch die noch freien. LoopCraft zeigt seine Meilensteine. Die meisten anderen Craft-Apps zeigen die Reife-Tabellen aus ihrer `ROADMAP.md`. Projekte ohne solche Tabellen haben keinen Reiter Roadmap.
+- **Roadmap:** SoundCraft zeigt Phase 1 mit ihren Arbeitspaketen, auch die noch freien. Dazu kommt die Fehlerliste aus soundcraft#2866 mit dem heutigen Stand je Fehler: frei, vielleicht vergeben, PR offen, wohl behoben oder geschlossen. LoopCraft zeigt seine Meilensteine. Die meisten anderen Craft-Apps zeigen die Reife-Tabellen aus ihrer `ROADMAP.md`. Projekte ohne solche Tabellen haben keinen Reiter Roadmap.
 - **Craft Status:** was jedem PR noch zum Mergen fehlt, und die dringendsten Issues.
-- **Karte, Personen, Brett, Verbindungen:** alle offenen PRs als Kästchen, nach Person, nach Stand und verbunden mit ihren Issues.
+- **Frei:** Arbeit, die du übernehmen kannst: freie Arbeitspakete, freie Fehler, PRs, die ein Review brauchen, und dringende Issues ohne PR.
+- **Gemergt:** die PRs, die in deinen Projekten in den letzten 14 Tagen gemergt wurden, die neuesten zuerst.
+- **Gleiche Dateien (in „Für mich“):** zu jedem deiner offenen PRs die offenen PRs anderer, die dieselben Dateien ändern. So siehst du Konflikte und Doppelarbeit früh. Dateien, die mehr als 20 offene PRs ändern, zählen nicht, zum Beispiel `Cargo.lock` oder ein Changelog. Die Seite liest je PR die ersten 100 Dateien und zeigt höchstens 10 PRs.
+- **Karte, Personen, Brett, Verbindungen:** alle offenen PRs als Kästchen, nach Person, nach Stand und verbunden mit ihren Issues. **Verbindungen** zeigt die PRs aller, die ein Issue schließen; **Nur meine** zeigt nur, was dich betrifft.
 
 ### Gut zu wissen
 
@@ -80,3 +92,4 @@ Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum B
 - Deine Auswahl und die Daten bleiben im Ordner `daten`, das Log in `pr-karte.log`. Beides kommt nicht in Git.
 - Alles neu laden: `python pr-karte.py --neu`. Tests: `python -m unittest test_pr_karte`.
 - Lizenz: MIT. Quellen und Versionen stehen oben auf Englisch.
+- Version 2.2.0 (2026-12-25): PRs anderer mit gleichen Dateien, Reiter „Frei“ und „Gemergt“, „Verbindungen“ mit den PRs aller, die ein Issue schließen.

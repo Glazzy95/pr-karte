@@ -1,9 +1,9 @@
-# pr-karte.py, Version 2.0.0
+# pr-karte.py, Version 2.2.0
 # /// script
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""pr-karte 2.0.0: lokale Karte der offenen PRs der Craft-Apps / local map of the Craft apps' open PRs.
+"""pr-karte 2.2.0: lokale Karte der offenen PRs der Craft-Apps / local map of the Craft apps' open PRs.
 
 Aufruf / usage: python pr-karte.py [--neu] [--nur-laden] [--kein-browser]
 Liest nur: GitHub über das angemeldete `gh`, den SoundCraft-Plan direkt von HUB.
@@ -22,6 +22,7 @@ import threading
 import time
 import urllib.request
 import webbrowser
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -31,7 +32,7 @@ from pathlib import Path
 
 import craft_status
 
-VERSION = "2.0.0"
+VERSION = "2.2.0"
 ORG = "storytold"
 PORT = 47835
 HIER = Path(__file__).resolve().parent
@@ -76,6 +77,20 @@ timelineItems(last:50,itemTypes:[CROSS_REFERENCED_EVENT]){nodes{...on CrossRefer
 source{...on PullRequest{number state repository{name owner{login}}}}}}}}}}}"""
 )
 
+# Eigene Abfrage statt Feld in Q_PRS: dort dauerte eine Seite gemessen 3 bis 4 s statt 1 s, und das für jedes Repo.
+Q_DATEIEN = """query($org:String!,$repo:String!,$nach:String){repository(owner:$org,name:$repo){
+pullRequests(first:100,after:$nach,states:OPEN){pageInfo{hasNextPage endCursor}
+nodes{number files(first:100){nodes{path}}}}}}"""
+# Eine Datei in mehr offenen PRs zeigt keinen Nachbarn. Gemessen an 2600 PRs: darüber liegen Cargo.lock, CHANGELOG.md,
+# README.md und Sammeldateien wie lib.rs. Ein Anteil taugt nicht: README.md hat 4 %, Quelldateien haben bis 32 %.
+RAUSCH_AB = 20
+
+Q_GEMERGT = """query($org:String!,$repo:String!,$nach:String){repository(owner:$org,name:$repo){
+pullRequests(first:100,after:$nach,states:MERGED,orderBy:{field:UPDATED_AT,direction:DESC}){
+pageInfo{hasNextPage endCursor} nodes{number title mergedAt updatedAt author{login __typename}
+closingIssuesReferences(first:5){nodes{number title state repository{name}}}}}}}"""
+GEMERGT_TAGE = 14
+
 # Öffentlicher Phase-1-Plan von s0lidr0ck: liefert die Pakete, der Stand kommt von GitHub.
 HUB = "https://soundcraft-hub.vercel.app"
 HUB_SCHRITTE = (
@@ -89,11 +104,13 @@ HUB_SCHRITTE = (
     "ara",
 )
 ZIELLINIEN = 7931032584  # Kommentar in soundcraft#2497
+FEHLERLISTE = 2866  # Issue mit den offenen Fehlern in fertigen Funktionen
 
-Q_SC = """query($org:String!){repository(owner:$org,name:"soundcraft"){
+Q_SC = """query($org:String!,$fehler:Int!){repository(owner:$org,name:"soundcraft"){
 kurz:object(expression:"HEAD:ROADMAP.md"){...on Blob{text}}
 lang:object(expression:"HEAD:docs/roadmap.md"){...on Blob{text}}
-issue(number:2497){comments(first:100){nodes{databaseId body}}}}}"""
+issue(number:2497){comments(first:100){nodes{databaseId body}}}
+fehler:issue(number:$fehler){body}}}"""
 Q_ROADMAP = """query($org:String!,$repo:String!){repository(owner:$org,name:$repo){
 kurz:object(expression:"HEAD:ROADMAP.md"){...on Blob{text}}}}"""
 
@@ -201,17 +218,17 @@ def pr_kurz(n: dict) -> dict:
         "a": autor["login"],
         "bot": autor["__typename"] == "Bot",
         "rev": [r["author"]["login"] for r in n["latestOpinionatedReviews"]["nodes"] if r["author"]],
-        "i": [
-            {
-                "r": i["repository"]["name"],
-                "n": i["number"],
-                "t": i["title"],
-                "offen": i["state"] == "OPEN",
-            }
-            for i in n["closingIssuesReferences"]["nodes"]
-            if i
-        ],
+        "i": issues_kurz(n),
     }
+
+
+def issues_kurz(n: dict) -> list[dict]:
+    """Issues, die ein PR schließt."""
+    return [
+        {"r": i["repository"]["name"], "n": i["number"], "t": i["title"], "offen": i["state"] == "OPEN"}
+        for i in n["closingIssuesReferences"]["nodes"]
+        if i
+    ]
 
 
 def lade_repo(repo: str, seit: str | None) -> list[dict]:
@@ -240,6 +257,73 @@ def mische(bestand: dict, repo: str, neu: list[dict], voll: bool) -> dict:
         else:
             bestand[schluessel] = p
     return bestand
+
+
+def lade_dateien(repo: str) -> dict[str, set[str]]:
+    """Geänderte Dateien je offenem PR eines Repos."""
+    # shortcut: nur die ersten 100 Dateien je PR (gemessen hat 1 % der PRs mehr), sonst eine Abfrage je großem PR
+    aus, nach = {}, None
+    while True:
+        seite = gh(Q_DATEIEN, org=ORG, repo=repo, nach=nach)["repository"]["pullRequests"]
+        for n in seite["nodes"]:
+            if n:
+                aus[f"{repo}#{n['number']}"] = {f["path"] for f in (n["files"] or {"nodes": []})["nodes"] if f}
+        if not seite["pageInfo"]["hasNextPage"]:
+            return aus
+        nach = seite["pageInfo"]["endCursor"]
+
+
+def finde_nachbarn(dateien: dict[str, set[str]], meine: set[str], fremd: set[str]) -> dict[str, list[dict]]:
+    """Je eigenem PR die PRs aus `fremd` mit gemeinsamen Dateien; `dateien` gehört zu einem Repo."""
+    zahl = Counter(f for pfade in dateien.values() for f in pfade)
+    aus = {}
+    for mein in meine & dateien.keys():
+        eigene = {f for f in dateien[mein] if zahl[f] <= RAUSCH_AB}
+        treffer = [(sorted(eigene & dateien[k]), k) for k in fremd & dateien.keys()]
+        # Bei gleich vielen Dateien der neuere PR zuerst
+        treffer.sort(key=lambda t: (-len(t[0]), -int(t[1].split("#")[1])))
+        if nah := [{"id": k, "n": len(g), "dateien": g[:5]} for g, k in treffer[:10] if g]:
+            aus[mein] = nah
+    return aus
+
+
+def lade_nachbarn(meine: list[dict], prs: dict[str, dict], dabei: set[str]) -> dict[str, list[dict]]:
+    """Offene PRs anderer, die dieselben Dateien ändern wie meine offenen; fragt nur deren Repos ab."""
+    offen = {f"{p['r']}#{p['n']}" for p in meine if p["s"] not in ("merged", "closed") and p["r"] in dabei}
+    fremd = {k for k, p in prs.items() if p["a"] != ich["login"]}
+    aus = {}
+    with ThreadPoolExecutor(4) as pool:
+        for dateien in pool.map(lade_dateien, sorted({k.split("#")[0] for k in offen})):
+            aus |= finde_nachbarn(dateien, offen, fremd)
+    return aus
+
+
+def lade_gemergt(repo: str, ab: str) -> list[dict]:
+    """Gemergte PRs eines Repos, geändert seit `ab`. Seitenweise, weil die Suche nach 1000 Treffern endet."""
+    prs, nach = [], None
+    while True:
+        seite = gh(Q_GEMERGT, org=ORG, repo=repo, nach=nach)["repository"]["pullRequests"]
+        neu = [n for n in seite["nodes"] if n and n["updatedAt"] >= ab]
+        for n in neu:
+            autor = n["author"] or {"login": "ghost", "__typename": "User"}
+            kopf = {"r": repo, "n": n["number"], "t": n["title"], "a": autor["login"]}
+            prs.append({**kopf, "bot": autor["__typename"] == "Bot", "m": n["mergedAt"], "i": issues_kurz(n)})
+        if len(neu) < len(seite["nodes"]) or not seite["pageInfo"]["hasNextPage"]:
+            return prs
+        nach = seite["pageInfo"]["endCursor"]
+
+
+def sammle_gemergt(alt: list[dict], stand: dict[str, str], repos: list[str], start: datetime) -> list[dict]:
+    """Gemergte PRs der letzten GEMERGT_TAGE Tage, neueste zuerst. Repos mit `stand` laden nur das Neue nach."""
+    iso = "%Y-%m-%dT%H:%M:%SZ"
+    grenze = (start - timedelta(days=GEMERGT_TAGE)).strftime(iso)
+    # Fünf Minuten Überlappung, falls die Uhr dieses Rechners vorgeht
+    seit = {n: (datetime.fromisoformat(z) - timedelta(minutes=5)).strftime(iso) for n, z in stand.items()}
+    prs = {f"{p['r']}#{p['n']}": p for p in alt}
+    with ThreadPoolExecutor(4) as pool:
+        for neu in pool.map(lade_gemergt, repos, [max(grenze, seit.get(n, grenze)) for n in repos]):
+            prs |= {f"{p['r']}#{p['n']}": p for p in neu}
+    return sorted((p for p in prs.values() if p["m"] >= grenze), key=lambda p: p["m"], reverse=True)
 
 
 def erwaehnt(i: dict) -> list[str]:
@@ -464,9 +548,101 @@ def lies_kennzahlen(text: str) -> dict:
     return {"zahlen": zahlen, "bereiche": bereiche, "stunden": stunden, "bereit": bereit}
 
 
+def lies_fehlerliste(text: str) -> list[dict]:
+    """Zeilen der Tabellen in der Fehlerliste. Nur Tabellen unter „Looks fixed“ haben keine Schwere."""
+    aus, behoben = [], False
+    for zeile in text.splitlines():
+        if zeile.startswith("## "):
+            behoben = zeile.startswith("## Looks fixed")
+        zellen = [z.strip() for z in zeile.strip().strip("|").split("|")]
+        nummern = re.findall(r"#(\d+)", zellen[0])
+        if not zeile.startswith("| #") or len(zellen) != (2 if behoben else 4):
+            continue
+        for n in nummern:
+            aus.append(
+                {
+                    "n": int(n),
+                    "t": "" if behoben else klartext(zellen[1]),
+                    "grad": "" if behoben else zellen[2],
+                    "text": zellen[-1],
+                    "behoben": behoben,
+                    # Ohne Verweise auf andere Repos (storytold/winit#56)
+                    "nennt": [int(x) for x in re.findall(r"(?<![\w/])#(\d+)", zellen[-1])],
+                }
+            )
+    return aus
+
+
+NIMMT = re.compile(
+    r"\bI(?:'ll| will|'d like to|'m| am) (?:take|taking|work|working|pick|picking|do this)\b"
+    r"|(?:^|[.!\n] ?)(?:taking|working on|picking up|claiming) (?:this|it|the)\b",
+    re.I,
+)
+GIBT_AB = re.compile(r"withdraw|letting (?:this|it)\b.{0,12}\bgo\b|no longer working|not working on", re.I)
+
+
+def meldet_sich(kommentare: list[dict]) -> dict | None:
+    """Wer zuletzt schrieb, dass er den Fehler übernimmt, und es nicht zurücknahm. Ein Hinweis, kein Beweis."""
+    offen: dict[str, dict] = {}
+    for k in kommentare:
+        wer = k["author"] or {}
+        if wer.get("__typename") != "User":
+            continue
+        text = "\n".join(z for z in k["body"].replace("’", "'").splitlines() if not z.startswith(">"))
+        if GIBT_AB.search(text):
+            offen.pop(wer["login"], None)
+        elif NIMMT.search(text):
+            offen[wer["login"]] = {"a": wer["login"], "zeit": k["createdAt"]}
+    return max(offen.values(), key=lambda x: x["zeit"], default=None)
+
+
+def bewerte_fehler(f: dict, i: dict, prs: dict[int, dict]) -> dict:
+    """Stand eines Fehlers aus GitHub: zu, PR offen, gemeldet oder frei."""
+    offene = {p["number"]: p for p in i["closedByPullRequestsReferences"]["nodes"] if p["state"] == "OPEN"}
+    offene |= {n: prs[n] for n in f["nennt"] if n in prs and prs[n]["state"] == "OPEN"}
+    vergeben = [x["login"] for x in i["assignees"]["nodes"]]
+    wer = {"a": vergeben[0], "zeit": None} if vergeben else meldet_sich(i["comments"]["nodes"])
+    if i["state"] == "CLOSED":
+        stand = "closed"
+    elif f["behoben"]:
+        stand = "fixed"
+    elif offene:
+        stand = "doing"
+    else:
+        stand = "claimed" if wer else "open"
+    return {
+        **{k: f[k] for k in ("n", "grad", "text")},
+        "t": f["t"] or i["title"],
+        "s": stand,
+        "wer": wer if stand == "claimed" else None,
+        "prs": [
+            {"n": n, "a": (p["author"] or {}).get("login"), "entwurf": p["isDraft"]} for n, p in sorted(offene.items())
+        ],
+    }
+
+
+def lade_fehler(text: str) -> list[dict]:
+    """Die Fehlerliste mit dem heutigen Stand; ein Fehler steht nur einmal darin."""
+    liste = list({f["n"]: f for f in lies_fehlerliste(text)}.values())
+    if not liste:
+        return []
+    pr = "number state isDraft author{login}"
+    issues = "".join(
+        f"i{f['n']}:issue(number:{f['n']}){{title state assignees(first:3){{nodes{{login}}}}"
+        f"closedByPullRequestsReferences(first:5){{nodes{{{pr}}}}}"
+        "comments(last:30){nodes{createdAt body author{login __typename}}}}"
+        for f in liste
+    )
+    nummern = sorted({n for f in liste for n in f["nennt"]})
+    felder = issues + "".join(f"p{n}:pullRequest(number:{n}){{{pr}}}" for n in nummern)
+    g = gh(f'{{repository(owner:"{ORG}",name:"soundcraft"){{{felder}}}}}', teilweise=True)["repository"]
+    prs = {n: g[f"p{n}"] for n in nummern if g.get(f"p{n}")}
+    return [bewerte_fehler(f, g[f"i{f['n']}"], prs) for f in liste if g.get(f"i{f['n']}")]
+
+
 def lade_soundcraft(prs: list[dict]) -> dict:
     with ThreadPoolExecutor(4) as pool:
-        gemeldet = pool.submit(gh, Q_SC, org=ORG)
+        gemeldet = pool.submit(gh, Q_SC, org=ORG, fehler=FEHLERLISTE)
         hub = list(pool.map(lade_hub, HUB_SCHRITTE))
         g = gemeldet.result()["repository"]
     kommentare = g["issue"]["comments"]["nodes"]
@@ -479,6 +655,8 @@ def lade_soundcraft(prs: list[dict]) -> dict:
             for nr, pakete in enumerate(hub, 1)
         ],
         "danach": lies_danach(g["kurz"]["text"], g["lang"]["text"]),
+        "fehler": lade_fehler((g["fehler"] or {}).get("body") or ""),
+        "fehlerliste": FEHLERLISTE,
     }
 
 
@@ -586,7 +764,7 @@ def lade_repos(d: dict) -> dict[str, dict]:
     ich["login"] = g["viewer"]["login"]
     if d.get("ich") != ich["login"]:
         # Anderes Konto: Eigenes vom vorigen darf nicht stehen bleiben
-        d.update(ich=ich["login"], meine=[], issues=[], punkte=[])
+        d.update(ich=ich["login"], meine=[], issues=[], punkte=[], nachbarn={})
     aus = {
         r["name"]: {
             "name": anzeigename(r["name"], r["description"]),
@@ -640,13 +818,17 @@ def lade_alles(d: dict, repos: dict[str, dict], wahl: dict, start: datetime, vol
     # Wer abgewählt war, startet später wieder mit einem vollen Abruf
     d["stand"] = {k: v for k, v in d["stand"].items() if k in dabei}
     d["voll"] = {k: v for k, v in d.get("voll", {}).items() if k in dabei}
+    d["nachbarn"] = {k: v for k, v in d.get("nachbarn", {}).items() if k.split("#")[0] in dabei}
+    # Gemergtes nur für gewählte Projekte: die Seite zeigt es nur dort, die ganze Organisation wären viele Seiten
+    d["gemergt"] = [p for p in d.get("gemergt", []) if p["r"] in projekte]
+    d["gemergt_stand"] = {k: v for k, v in d.get("gemergt_stand", {}).items() if k in projekte}
     bekannt = {p["r"] for p in d["prs"].values()}
     # Repos ohne offene PRs kosten keinen Abruf, außer es sind noch welche gespeichert.
     dran = [n for n in repos if n in dabei and (repos[n]["prs"] or n in bekannt)]
     craft = d.setdefault("craft", {"prs": {}, "issues": {}})
     zeiten = {k: v for k, v in craft.get("zeit", {}).items() if k in projekte}
     craft_neu = craft_dran(repos, projekte, zeiten, start, takt["rest"])
-    status["gesamt"] = len(dran) + len(projekte) + len(craft_neu) + 2
+    status["gesamt"] = len(dran) + len(projekte) + len(craft_neu) + 4
 
     def teil(name: str, f: Callable, *args) -> object:
         """Ein Teil des Abrufs; None, wenn er ausfällt."""
@@ -686,6 +868,8 @@ def lade_alles(d: dict, repos: dict[str, dict], wahl: dict, start: datetime, vol
     with ThreadPoolExecutor(5) as pool:
         punkte = pool.submit(teil, "kommentare", craft_status.lade_meine, gh, ORG, ich["login"])
         mein = pool.submit(teil, "issues", eigenes)
+        alt_gemergt = ([], {}) if voll else (d["gemergt"], d["gemergt_stand"])
+        merges = pool.submit(teil, "gemergt", sammle_gemergt, *alt_gemergt, projekte, start)
         staende = {n: pool.submit(teil, f"{n} (Craft Status)", lade_craft, n) for n in craft_neu}
         for repo, neu, ganz in pool.map(eines, dran):
             if neu is not None:
@@ -695,6 +879,7 @@ def lade_alles(d: dict, repos: dict[str, dict], wahl: dict, start: datetime, vol
                     d["voll"][repo] = jetzt
         if mein.result():
             d["meine"], d["issues"] = mein.result()
+        nah = pool.submit(teil, "nachbarn", lade_nachbarn, d["meine"], d["prs"], dabei)
         alle_prs = [*d["prs"].values(), *d["meine"]]
         alt = d.get("roadmap") or {}
         plaene = {n: pool.submit(teil, f"{n} (Roadmap)", lade_roadmap, n, alle_prs) for n in projekte}
@@ -706,6 +891,12 @@ def lade_alles(d: dict, repos: dict[str, dict], wahl: dict, start: datetime, vol
                 craft["prs"] = {k: v for k, v in craft["prs"].items() if k.split("#")[0] != n} | f.result()["prs"]
                 craft["issues"][n] = f.result()["issues"]
                 zeiten[n] = jetzt
+        # Leer ist ein gültiges Ergebnis, nur None heißt ausgefallen
+        if nah.result() is not None:
+            d["nachbarn"] = nah.result()
+        if merges.result() is not None:
+            d["gemergt"] = merges.result()
+            d["gemergt_stand"] = dict.fromkeys(projekte, jetzt)
     # Craft Status abgewählter Projekte fällt weg, die eigenen PRs bleiben
     craft["prs"] = {k: v for k, v in craft["prs"].items() if k.split("#")[0] in projekte}
     craft["issues"] = {k: v for k, v in craft["issues"].items() if k in projekte}
@@ -805,6 +996,7 @@ class Dienst(BaseHTTPRequestHandler):
             aus |= {"prs": list(d["prs"].values()), "org": ORG, "wahl": lies_einstellungen()}
             aus |= {k: d.get(k) for k in ("ich", "roadmap", "craft", "repos")}
             aus |= {"punkte": d.get("punkte", []), "vorschlag": d.get("vorschlag", [])}
+            aus |= {"nachbarn": d.get("nachbarn", {}), "gemergt": d.get("gemergt", [])}
             self.antwort(200, json.dumps(aus).encode(), "application/json")
         elif self.path == "/status":
             takt["seite"] = time.monotonic()

@@ -48,7 +48,8 @@
           --changes: #e6583a;
           --review: #3d8fe3;
           --conflict: #a8412c;
-          --idle: #8b9093;
+          /* 3:1 gegen den Tisch, sonst verschwinden Entwurf-Rahmen */
+          --idle: #767b7e;
           --krit: #a8412c;
         }
       }
@@ -249,6 +250,10 @@
         background: var(--desk);
       }
       @media (max-width: 719px) {
+        h1 {
+          font-size: 24px;
+          line-height: 30px;
+        }
         #projekte button {
           height: 40px;
           padding: 0 5px;
@@ -259,14 +264,25 @@
           margin-left: 4px;
           padding-left: 4px;
         }
+        /* Stand und Knöpfe bleiben in einer Zeile, der Stand kürzt sich */
         #werkzeug {
+          flex-wrap: nowrap;
           width: 100%;
           margin-bottom: 4px;
+          font-size: 14px;
+        }
+        #werkzeug button {
+          flex: none;
+          padding: 0 8px;
         }
         #stand {
+          min-width: 0;
           margin-right: auto;
+          overflow: hidden;
+          white-space: nowrap;
+          text-overflow: ellipsis;
         }
-        /* Eine wischbare Zeile statt Umbruch, der Rand läuft aus */
+        /* Eine wischbare Zeile statt Umbruch; die Ränder laufen aus, links erst nach dem Wischen (--li) */
         #projekte,
         #ansichten {
           flex-wrap: nowrap;
@@ -275,7 +291,7 @@
           overflow-x: auto;
           scrollbar-width: none;
           white-space: nowrap;
-          mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+          mask-image: linear-gradient(to right, transparent, #000 var(--li, 0px), #000 calc(100% - 24px), transparent);
         }
         #projekte > *,
         #ansichten > * {
@@ -327,6 +343,14 @@
         text-decoration: line-through;
         background: none;
         border: 1px dashed var(--line);
+      }
+      #fehlerliste {
+        scroll-margin: 120px;
+      }
+      /* Hier gilt immer genau einer, nichts wird ausgeblendet */
+      #fehlerliste .leiste button[aria-pressed="false"] {
+        text-decoration: none;
+        border-style: solid;
       }
 
       /* Eine Zelle = ein PR, Kreis = ein Issue / one cell = one PR, circle = one issue */
@@ -907,9 +931,53 @@
         padding: 0 10px;
         font-size: 13px;
       }
+      @media (pointer: coarse) {
+        .punkte-liste .erledigt {
+          height: 36px;
+        }
+      }
       .weg summary,
+      .nachbarn summary,
       .zwei + details summary {
         cursor: pointer;
+      }
+
+      /* Überschneidungen: ein Hinweis in Textfarbe, die Dateien erst beim Aufklappen */
+      .nachbarn > ul {
+        display: grid;
+        gap: 8px;
+        margin-top: 4px;
+        padding-left: 16px;
+      }
+      .dateien {
+        font:
+          13px/18px ui-monospace,
+          Consolas,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+
+      /* Frei und Gemergt */
+      .nehmen {
+        --f: var(--text);
+      }
+      .nehmen .pakete {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .nehmen section {
+        scroll-margin: 120px;
+      }
+      .nehmen section > button {
+        margin-top: 12px;
+      }
+      .liste li.mine {
+        padding-left: 12px;
+        box-shadow: inset 3px 0 0 var(--mine);
+      }
+      .tage {
+        display: grid;
+        gap: 40px;
+        max-width: 110ch;
       }
 
       /* Projektwahl */
@@ -1176,6 +1244,26 @@
             ],
             "gh-login": ["You are not signed in to GitHub", "Run this command in a terminal, then press Refresh."],
           },
+          take: "Free to take",
+          headTake: (n) =>
+            n ? `${n} ${n === 1 ? "item looks" : "items look"} free to take` : "Nothing looks free right now",
+          takeNote:
+            "The data shows no open PR and no assignee. It cannot show whether someone is already working on it. Read the issue and ask there before you start.",
+          takeEmpty: "No free work item, free bug, urgent issue or PR to review in this project.",
+          takeParts: {
+            items: "Roadmap work items",
+            bugs: "Bugs from the bug list",
+            issues: "Urgent issues without a fix",
+            reviews: "PRs by others that need a review",
+          },
+          headMerged: (n, m) =>
+            `${n ? `${n} ${n === 1 ? "PR" : "PRs"}` : "Nothing"} merged in the last 14 days` +
+            (m ? `, ${m} of them mine` : ""),
+          mergedHint: "Newest first. Bar on the left: mine.",
+          mergedNone: "It is also possible that this data has not loaded yet.",
+          overlap: (n) => `Same files as ${n}${n > 9 ? " or more" : ""} ${n === 1 ? "PR" : "PRs"} by others`,
+          sharedFiles: (n) => `${n} shared ${n === 1 ? "file" : "files"}`,
+          filesMore: (n) => `and ${n} more`,
           free: (n) => `Free to pick up (${n})`,
           freeHead: "Free to pick up",
           freeNote:
@@ -1192,6 +1280,11 @@
           headLinks: (a, b) => `${a} of ${b} issues that concern me have a PR`,
           mapHint: "One square is one PR, newest first. Outlined: mine.",
           onlyMine: "Only mine",
+          headNet: (n, m) =>
+            `${n} ${n === 1 ? "PR" : "PRs"} linked to an issue, by ${m} ${m === 1 ? "person" : "people"}`,
+          netAll: "Starts with the newest linked PR of each person. Point at an entry to follow its lines.",
+          netNone: "No open PR in this project names an issue that it closes.",
+          netMine: "Only issues that concern me and my open PRs. Dashed: the PR only mentions the issue.",
           myTurn: "Your turn",
           justNew: "To read",
           fresh: "New",
@@ -1277,7 +1370,9 @@
           asOf: (t) => `Updated ${t}`,
           never: "No data yet",
           failed: (l) => `Not updated: ${l}`,
+          parts: { nachbarn: "same files", gemergt: "merged PRs", kommentare: "comments" },
           offline: "Local server not reachable",
+          offlineHelp: "The local server does not answer. Start PR-Karte again; this page then loads by itself.",
           done: "My finished PRs",
           assigned: "assigned to me",
           author: "opened by me",
@@ -1298,6 +1393,20 @@
           headSc: (a, b, c, e) => `${a} of ${b} work items done, ${c} of ${e} finish-line checks passed`,
           sumCs: (a, b, n) => `${a} of ${n} PRs can be merged, ${b} are ready for review`,
           ring: "Outlined: with a PR of mine. Click a clip to see the item, Ctrl+click opens its issue.",
+          bugs: "Bug list",
+          bugsNote:
+            "The bugs come from the issue, their state comes live from GitHub. \u201cMaybe taken\u201d means someone wrote in the issue that they take it. Ask there before you start.",
+          bugStates: {
+            open: "Free",
+            claimed: "Maybe taken",
+            doing: "PR open",
+            fixed: "Looks fixed",
+            closed: "Closed",
+          },
+          grades: { "data loss": "Data loss", crash: "Crash", "wrong result": "Wrong result", cosmetic: "Cosmetic" },
+          copyBugs: "Copy as text for GitHub",
+          copied: "Copied",
+          copyFail: "Copying did not work",
           noIssue: "No issue linked.",
           inPlan: "See it in the plan",
           readyNow: (p, b) => `about ${p} % ready for real work` + (b ? `, beta needs ${b} %` : ""),
@@ -1344,6 +1453,27 @@
               "Führe diesen Befehl in einem Terminal aus und drücke dann Aktualisieren.",
             ],
           },
+          take: "Frei",
+          headTake: (n) =>
+            n ? `${n === 1 ? "1 Aufgabe sieht" : `${n} Aufgaben sehen`} frei aus` : "Gerade sieht nichts frei aus",
+          takeNote:
+            "Die Daten zeigen keinen offenen PR und keinen Zuständigen. Ob trotzdem schon jemand daran sitzt, zeigen sie nicht. Lies das Issue und frag dort nach, bevor du anfängst.",
+          takeEmpty:
+            "Kein freies Arbeitspaket, kein freier Fehler, kein dringendes Issue und kein PR zum Reviewen in diesem Projekt.",
+          takeParts: {
+            items: "Arbeitspakete der Roadmap",
+            bugs: "Fehler aus der Fehlerliste",
+            issues: "Dringende Issues ohne Lösung",
+            reviews: "PRs anderer, die ein Review brauchen",
+          },
+          headMerged: (n, m) =>
+            `${n ? `${n} ${n === 1 ? "PR" : "PRs"}` : "Nichts"} in den letzten 14 Tagen gemergt` +
+            (m ? `, davon ${m} von mir` : ""),
+          mergedHint: "Neueste zuerst. Strich links: meine.",
+          mergedNone: "Möglich ist auch, dass diese Daten noch nicht geladen sind.",
+          overlap: (n) => `Gleiche Dateien wie ${n === 1 ? "1 PR" : `${n}${n > 9 ? " oder mehr" : ""} PRs`} anderer`,
+          sharedFiles: (n) => `${n} ${n === 1 ? "gemeinsame Datei" : "gemeinsame Dateien"}`,
+          filesMore: (n) => `und ${n} weitere`,
           free: (n) => `Frei zum Greifen (${n})`,
           freeHead: "Frei zum Greifen",
           freeNote:
@@ -1359,6 +1489,11 @@
           headLinks: (a, b) => `${a} von ${b} Issues, die mich betreffen, haben einen PR`,
           mapHint: "Ein Kästchen ist ein PR, neueste zuerst. Umrandet: meine.",
           onlyMine: "Nur meine",
+          headNet: (n, m) => `${n} ${n === 1 ? "PR" : "PRs"} mit Issue, von ${m} ${m === 1 ? "Person" : "Personen"}`,
+          netAll:
+            "Beginnt mit dem neuesten verknüpften PR jeder Person. Zeig auf einen Eintrag, um seinen Linien zu folgen.",
+          netNone: "Kein offener PR in diesem Projekt nennt ein Issue, das er schließt.",
+          netMine: "Nur Issues, die mich betreffen, und meine offenen PRs. Gestrichelt: Der PR nennt das Issue nur.",
           myTurn: "Du bist dran",
           justNew: "Zum Lesen",
           fresh: "Neu",
@@ -1453,7 +1588,9 @@
           asOf: (t) => `Stand ${t}`,
           never: "Noch keine Daten",
           failed: (l) => `Nicht aktualisiert: ${l}`,
+          parts: { nachbarn: "gleiche Dateien", gemergt: "gemergte PRs", kommentare: "Kommentare" },
           offline: "Lokaler Dienst nicht erreichbar",
+          offlineHelp: "Der lokale Dienst antwortet nicht. Starte die PR-Karte neu; diese Seite lädt dann von selbst.",
           done: "Meine erledigten PRs",
           assigned: "mir zugewiesen",
           author: "von mir eröffnet",
@@ -1474,6 +1611,25 @@
           headSc: (a, b, c, e) => `${a} von ${b} Arbeitspaketen erledigt, ${c} von ${e} Zielprüfungen bestanden`,
           sumCs: (a, b, n) => `${a} von ${n} PRs können gemergt werden, ${b} sind bereit fürs Review`,
           ring: "Umrandet: mit PR von mir. Klick auf einen Clip zeigt das Paket, Strg+Klick öffnet sein Issue.",
+          bugs: "Fehlerliste",
+          bugsNote:
+            "Die Fehler stammen aus dem Issue, ihr Stand kommt live von GitHub. „Vielleicht vergeben“ heißt: Jemand hat im Issue geschrieben, dass er den Fehler übernimmt. Frag dort nach, bevor du anfängst.",
+          bugStates: {
+            open: "Frei",
+            claimed: "Vielleicht vergeben",
+            doing: "PR offen",
+            fixed: "Wohl behoben",
+            closed: "Geschlossen",
+          },
+          grades: {
+            "data loss": "Datenverlust",
+            crash: "Absturz",
+            "wrong result": "Falsches Ergebnis",
+            cosmetic: "Optik",
+          },
+          copyBugs: "Als Text für GitHub kopieren",
+          copied: "Kopiert",
+          copyFail: "Kopieren ging nicht",
           noIssue: "Kein Issue verknüpft.",
           inPlan: "Im Plan ansehen",
           readyNow: (p, b) => `etwa ${p} % reif für echte Arbeit` + (b ? `, Beta braucht ${b} %` : ""),
@@ -1492,9 +1648,12 @@
       };
       const STUFEN = ["approved", "changes", "waiting", "draft"];
       const FARBE_PUNKT = { reply: "doing", review: "review", botnotes: "idle", conflict: "conflict" };
-      const NUR_PROJEKT = ["roadmap", "status"];
+      const NUR_PROJEKT = ["roadmap", "status", "take", "merged"];
       const RANG = ["done", "doing", "open"];
       const BRETT_SEITE = 40;
+      // Stand eines Fehlers und die Farbe seines Clips
+      const FEHLER = { open: "open", claimed: "open", doing: "doing", fixed: "done", closed: "done" };
+      const GRADE = ["data loss", "crash", "wrong result", "cosmetic", ""];
       const $ = (id) => document.getElementById(id);
 
       const z = {
@@ -1504,6 +1663,8 @@
         aus: [],
         suche: "",
         lang: navigator.language.startsWith("de") ? "de" : "en",
+        // Verbindungen: `alle` Beteiligten oder nur `meine`
+        netz: "alle",
       };
       try {
         Object.assign(z, JSON.parse(localStorage.getItem("pr-karte-2") || "{}"));
@@ -1512,6 +1673,7 @@
       }
       let d = null;
       let zeigt = {};
+      const aufgeklappt = new Set();
       let laedt = true;
       let hilfe = null;
       // Offene Projektwahl: { projekte: Set, alle }, sonst null
@@ -1547,11 +1709,11 @@
       }
 
       const imProjekt = (x) => ["all", "me"].includes(z.projekt) || x.r === z.projekt;
-      function passt(x) {
-        if (!imProjekt(x)) return false;
+      function trifft(...texte) {
         const q = z.suche.trim().toLowerCase();
-        return !q || `${id(x)} ${x.t} ${x.a} ${(x.as || []).join(" ")}`.toLowerCase().includes(q);
+        return !q || texte.join(" ").toLowerCase().includes(q);
       }
+      const passt = (x) => imProjekt(x) && trifft(id(x), x.t, x.a, ...(x.as || []));
       function gruppen(liste, von) {
         const m = new Map();
         for (const x of liste) for (const k of von(x)) m.set(k, [...(m.get(k) || []), x]);
@@ -1674,14 +1836,14 @@
       }
 
       // Die ersten Karten und ein Knopf für die nächsten
-      function stapel(s, l, bau, erste = BRETT_SEITE) {
+      function stapel(s, l, bau, erste = BRETT_SEITE, klasse = null) {
         const n = zeigt[s] || erste;
         const mehr = () => {
           zeigt[s] = n + BRETT_SEITE;
           zeichne();
         };
         return [
-          el("ul", {}, ...l.slice(0, n).map(bau)),
+          el("ul", { class: klasse }, ...l.slice(0, n).map(bau)),
           l.length > n
             ? el("button", { type: "button", on: mehr }, t("more")(Math.min(BRETT_SEITE, l.length - n)))
             : null,
@@ -1716,11 +1878,49 @@
       // Nennt ein PR das Issue nur, ist das ein loser Hinweis, keine Zusage
       const erwaehnt = (i) => d.prs.filter((p) => i.x?.includes(id(p)) && !prsZu(i).includes(p));
 
-      function netz() {
+      const netzPasst = ({ i, prs }) => trifft(id(i), i.t, ...i.as, ...prs.flatMap((p) => [id(p), p.t, p.a]));
+      function netzMeine() {
         const issues = meineIssues()
           .map((i) => ({ i, prs: [...prsZu(i), ...erwaehnt(i).filter(mein)] }))
+          .filter(netzPasst)
           .sort((a, b) => b.prs.length - a.prs.length);
-        const prs = [...new Set([...issues.flatMap((x) => x.prs), ...d.prs.filter((p) => mein(p) && imProjekt(p))])];
+        return { issues, dazu: d.prs.filter((p) => mein(p) && passt(p)) };
+      }
+      // Jeder offene PR des Projekts mit den Issues, die er schließt
+      function netzAlle() {
+        const bekannt = new Map(d.issues.map((i) => [id(i), i]));
+        const zu = new Map();
+        for (const p of d.prs.filter(imProjekt).sort((a, b) => b.u.localeCompare(a.u)))
+          for (const x of p.i) {
+            if (!zu.has(id(x))) zu.set(id(x), { i: bekannt.get(id(x)) || { ...x, as: [] }, prs: [] });
+            zu.get(id(x)).prs.push(p);
+          }
+        // Reihum: von jeder Person das Neueste, dann das Zweitneueste; sonst füllen die Fleißigsten den Anfang
+        const zahl = new Map();
+        const rang = new Map();
+        const issues = [...zu.values()].filter(netzPasst);
+        for (const x of issues) {
+          const a = x.prs[0].a;
+          rang.set(x, zahl.get(a) || 0);
+          zahl.set(a, rang.get(x) + 1);
+        }
+        return { issues: issues.sort((a, b) => rang.get(a) - rang.get(b)), dazu: [] };
+      }
+
+      function netz() {
+        const nurMeine = z.netz === "meine";
+        const { issues: treffer, dazu } = nurMeine ? netzMeine() : netzAlle();
+        const zahlen = [treffer.flatMap((x) => x.prs), treffer.flatMap((x) => x.prs.map((p) => p.a))].map(
+          (l) => new Set(l).size,
+        );
+        const n = nurMeine ? treffer.length : zeigt.netz || BRETT_SEITE;
+        const issues = treffer.slice(0, n);
+        if (!nurMeine) {
+          // Gleiche Person untereinander, sonst kreuzen sich die Linien
+          const folge = [...new Set(issues.map((x) => x.prs[0].a))];
+          issues.sort((a, b) => folge.indexOf(a.prs[0].a) - folge.indexOf(b.prs[0].a));
+        }
+        const prs = [...new Set([...issues.flatMap((x) => x.prs), ...dazu])];
         const leute = [...new Set([...prs.map((p) => p.a), ...issues.flatMap((x) => x.i.as)])];
         const H = 40;
         const kanten = [];
@@ -1824,9 +2024,86 @@
         return el(
           "div",
           {},
-          titel(t("headLinks")(issues.filter((x) => x.prs.length).length, issues.length)),
-          el("div", { class: "netzrahmen", tabindex: "0", role: "group", "aria-label": t("links") }, e),
+          titel(
+            nurMeine
+              ? t("headLinks")(issues.filter((x) => x.prs.length).length, issues.length)
+              : t("headNet")(...zahlen),
+            el(
+              "button",
+              {
+                type: "button",
+                id: "netz-meine",
+                class: "nur-meine",
+                "aria-pressed": String(nurMeine),
+                on: () => setze({ netz: nurMeine ? "alle" : "meine" }),
+              },
+              t("onlyMine"),
+            ),
+          ),
+          el(
+            "p",
+            { class: "meta hinweis" },
+            t(nurMeine ? "netMine" : treffer.length || z.suche ? "netAll" : "netNone"),
+          ),
+          prs.length || issues.length
+            ? el("div", { class: "netzrahmen", tabindex: "0", role: "group", "aria-label": t("links") }, e)
+            : z.suche
+              ? el("p", { class: "meta" }, t("none"))
+              : null,
+          treffer.length > n
+            ? el(
+                "button",
+                {
+                  type: "button",
+                  id: "netz-mehr",
+                  on: () => {
+                    zeigt.netz = n + BRETT_SEITE;
+                    zeichne();
+                  },
+                },
+                t("more")(Math.min(BRETT_SEITE, treffer.length - n)),
+              )
+            : null,
         );
+      }
+
+      // Offene PRs anderer, die dieselben Dateien ändern wie mein PR; die Dateien stehen erst im Aufklapper
+      function ueberschneidung(p) {
+        const roh = d.nachbarn?.[id(p)];
+        const l = (Array.isArray(roh) ? roh : [])
+          .map((x) => ({ ...x, pr: d.prs.find((q) => id(q) === x.id) }))
+          .filter((x) => x.pr);
+        if (!l.length) return null;
+        const kasten = el(
+          "details",
+          { class: "meta nachbarn", open: aufgeklappt.has(id(p)) && "" },
+          el("summary", { id: `gleich-${id(p)}` }, t("overlap")(l.length)),
+          el(
+            "ul",
+            {},
+            ...l.map(({ pr, n, dateien = [] }) =>
+              el(
+                "li",
+                {},
+                el("div", { class: "zitat", title: pr.t }, link(pr, "pull", { class: "verweis" }, id(pr)), ` ${pr.t}`),
+                el(
+                  "div",
+                  {},
+                  `${pr.a}, ${klein(craftZu(pr) ? t("stands")[craftZu(pr).k] : t(pr.s))}, `,
+                  t("sharedFiles")(Math.max(n || 0, dateien.length)),
+                ),
+                el(
+                  "ul",
+                  { class: "dateien" },
+                  ...dateien.map((f) => el("li", {}, f)),
+                  n > dateien.length ? el("li", {}, t("filesMore")(n - dateien.length)) : null,
+                ),
+              ),
+            ),
+          ),
+        );
+        kasten.addEventListener("toggle", () => aufgeklappt[kasten.open ? "add" : "delete"](id(p)));
+        return kasten;
       }
 
       const prZeile = (p) =>
@@ -1842,6 +2119,7 @@
             `${craftZu(p) ? craftText(craftZu(p)) : t(p.s)}, ${alter(p.u)}`,
             p.rev.length ? `. ${t("reviewed")} ${[...new Set(p.rev)].join(", ")}` : null,
           ),
+          ueberschneidung(p),
         );
 
       // Was schon oben als Punkt steht, kommt hier nicht noch einmal
@@ -1889,10 +2167,13 @@
 
       // Spurfarben wie in einer DAW: sie benennen die Spur, den Stand zeigt die Füllung
       const SPUREN = ["#ff8061", "#ffb445", "#e8d84f", "#8ed85f", "#46cfae", "#5cb8ff", "#9aa6ff", "#f089c6"];
-      const wahl = { soundcraft: null, loopcraft: null, paket: null, frei: false, stand: "reviewable" };
+      const wahl = { soundcraft: null, loopcraft: null, paket: null, frei: false, stand: "reviewable", fehler: "open" };
       const zahl = (l, s) => l.filter((x) => x.s === s).length;
       const titel = (text, ...mehr) => el("div", { class: "titel" }, el("h1", {}, text), ...mehr.filter(Boolean));
-      const klein = (w) => w[0].toLowerCase() + w.slice(1);
+      // „[Bug Report] [SoundCraft] “ vor dem eigentlichen Titel
+      const ohneKopf = (s) => s.replace(/^(\[(bug report|[a-z]+craft)\]\s*)+/i, "");
+      // Hauptwörter am Anfang bleiben groß
+      const klein = (w) => (/^(CI|Entwurf|Prüfungen|Änderung)\b/.test(w) ? w : w[0].toLowerCase() + w.slice(1));
       const quelle = (href, text) =>
         el("a", { href, target: "_blank", rel: "noopener", style: "text-decoration: underline" }, text);
 
@@ -2082,6 +2363,120 @@
         );
       }
 
+      // Tabellen für das Issue, immer englisch wie alles auf GitHub
+      function fehlerText(l) {
+        const tabelle = (kopf, spalten, zeilen) =>
+          zeilen.length
+            ? [`## ${kopf}`, "", `| ${spalten.join(" | ")} |`, `|${"---|".repeat(spalten.length)}`, ...zeilen, ""]
+            : [];
+        const von = (...s) => l.filter((f) => s.includes(f.s));
+        const pr = (p) => `#${p.n}${p.entwurf ? " (draft)" : ""}`;
+        const zeile = (f, ende) => `| #${f.n} | ${f.t} | ${f.grad} | ${ende} |`;
+        const zu = von("closed").map((f) => `#${f.n}`);
+        return [
+          ...tabelle(
+            "Free",
+            ["Issue", "Bug", "Severity", "What is left"],
+            von("open", "claimed").map((f) =>
+              zeile(f, f.wer ? `maybe taken by ${f.wer.a}${f.wer.zeit ? `, ${f.wer.zeit.slice(0, 10)}` : ""}` : f.text),
+            ),
+          ),
+          ...tabelle(
+            "Has an open PR",
+            ["Issue", "Bug", "Severity", "PR"],
+            // Die Anmerkung aus dem Issue bleibt, solange sie alle offenen PRs nennt
+            von("doing").map((f) =>
+              zeile(f, f.prs.every((p) => new RegExp(`#${p.n}\\b`).test(f.text)) ? f.text : f.prs.map(pr).join(", ")),
+            ),
+          ),
+          ...tabelle(
+            "Looks fixed on `main`, please close or retest",
+            ["Issue", "Why"],
+            von("fixed").map((f) => `| #${f.n} | ${f.text} |`),
+          ),
+          ...(zu.length ? [`**Closed:** ${zu.join(", ")}`, ""] : []),
+        ].join("\n");
+      }
+
+      const fehlerRef = (n) => ({ r: "soundcraft", n });
+      const nachGrad = (a, b) => GRADE.indexOf(a.grad) - GRADE.indexOf(b.grad) || a.n - b.n;
+      const fehlerZeile = (f) =>
+        el(
+          "li",
+          {},
+          el(
+            "span",
+            { class: `clip ${FEHLER[f.s]}`, style: `--f:var(--${FEHLER[f.s]})`, "aria-hidden": "true" },
+            String(f.n),
+          ),
+          el(
+            "div",
+            {},
+            link(fehlerRef(f.n), "issues", {}, ohneKopf(f.t)),
+            el(
+              "div",
+              { class: "meta" },
+              [t("grades")[f.grad], f.wer && `${f.wer.a}${f.wer.zeit ? `, ${alter(f.wer.zeit)}` : ""}`]
+                .filter(Boolean)
+                .join(", "),
+              ...f.prs.flatMap((p, i) => [
+                i ? ", " : ": ",
+                link(fehlerRef(p.n), "pull", { class: "verweis" }, `#${p.n}`),
+                `${p.a ? ` ${t("by")} ${p.a}` : ""}${p.entwurf ? ` (${klein(t("draft"))})` : ""}`,
+              ]),
+            ),
+            ["open", "claimed", "fixed"].includes(f.s)
+              ? el("div", { class: "meta" }, f.text.replaceAll("`", ""))
+              : null,
+          ),
+        );
+
+      function fehlerliste(r) {
+        const l = r.fehler.filter((f) => f.s === wahl.fehler).sort(nachGrad);
+        const kopie = el("button", { type: "button", id: "fehler-kopie", class: "nur-meine" }, t("copyBugs"));
+        const meldung = el("span", { class: "meta", role: "status" });
+        kopie.addEventListener("click", async () => {
+          const ok = await navigator.clipboard.writeText(fehlerText(r.fehler)).then(
+            () => true,
+            () => false,
+          );
+          meldung.textContent = t(ok ? "copied" : "copyFail");
+        });
+        return el(
+          "section",
+          { id: "fehlerliste" },
+          el("h2", { class: "abschnitt" }, t("bugs")),
+          el(
+            "p",
+            { class: "meta" },
+            t("bugsNote"),
+            " ",
+            quelle(url(fehlerRef(r.fehlerliste), "issues"), `#${r.fehlerliste}`),
+          ),
+          el(
+            "div",
+            { class: "leiste", style: "margin: 16px 0" },
+            ...Object.keys(FEHLER).map((s) =>
+              el(
+                "button",
+                {
+                  type: "button",
+                  id: `fehler-${s}`,
+                  "aria-pressed": String(wahl.fehler === s),
+                  on: () => waehle({ fehler: s }, `fehler-${s}`),
+                },
+                t("bugStates")[s],
+                el("span", { class: "num" }, String(zahl(r.fehler, s))),
+              ),
+            ),
+          ),
+          l.length
+            ? el("ul", { class: "pakete fehler" }, ...l.map(fehlerZeile))
+            : el("p", { class: "meta" }, t("none")),
+          el("div", { style: "display: flex; gap: 12px; align-items: center; margin-top: 16px" }, kopie, meldung),
+        );
+      }
+
       function roadmapSc(r) {
         const alle = r.schritte.flatMap((s) => s.pakete);
         const pruef = r.schritte.flatMap((s) => s.pruef);
@@ -2107,6 +2502,16 @@
                   on: () => waehle({ frei: !wahl.frei, paket: null }, "frei"),
                 },
                 t("free")(freie.length),
+              ),
+            r.fehler?.length &&
+              el(
+                "button",
+                {
+                  type: "button",
+                  class: "nur-meine",
+                  on: () => $("fehlerliste").scrollIntoView({ block: "start" }),
+                },
+                t("bugs"),
               ),
           ),
           el(
@@ -2221,6 +2626,7 @@
                   ),
                 ),
               ),
+          r.fehler?.length ? fehlerliste(r) : null,
           el("h2", { class: "abschnitt" }, t("after")),
           weg(r),
           el(
@@ -2307,20 +2713,70 @@
         );
 
       // Fixes wie in Craft Status: PRs, die das Issue schließen oder im Titel nennen
+      const nenntNummer = (p, i) => new RegExp(`#${i.n}(?!\\d)`).test(p.t);
       const loesungen = (i) =>
-        d.prs.filter(
-          (p) =>
-            p.r === i.r && craftZu(p) && (p.i.some((x) => id(x) === id(i)) || new RegExp(`#${i.n}(?!\\d)`).test(p.t)),
-        );
+        d.prs.filter((p) => p.r === i.r && craftZu(p) && (p.i.some((x) => id(x) === id(i)) || nenntNummer(p, i)));
       function etappe(i, prs) {
         if (prs.some((p) => ["landable", "reviewable"].includes(craftZu(p).k))) return ["ready", "done"];
         return prs.length ? ["progress", "doing"] : i.info ? ["info", "idle"] : ["nofix", "changes"];
       }
 
+      const kurz = (x) => `#${x.n}`;
+      const schliesst = (p) => (p.i?.length ? el("div", { class: "meta" }, `${t("closes")} `, ...verweise(p)) : null);
+      // Zeile eines PRs in Craft Status, Frei und Gemergt; Gemergtes hat keinen Craft-Stand mehr
+      const statusZeile = (p, zeit = alter(p.u), c = craftZu(p)) =>
+        el(
+          "li",
+          { class: mein(p) ? "mine" : null },
+          el("div", { class: "oben num" }, link(p, "pull", {}, kurz(p)), el("span", {}, `${p.a}, ${zeit}`)),
+          link(p, "pull", {}, p.t),
+          schliesst(p),
+          c?.w.length ? marken(c) : null,
+        );
+      // Zeile eines dringenden Issues mit Punkten und dem Stand seiner Lösung
+      function dringlich(i) {
+        const prs = loesungen(i);
+        const [stufe, farbe] = etappe(i, prs);
+        return el(
+          "li",
+          {},
+          el(
+            "span",
+            {
+              class: `punkte${i.krit ? " krit" : ""}`,
+              title: `${t("points")(i.p)}${i.krit ? `, ${t("critical")}` : ""}`,
+            },
+            String(i.p),
+          ),
+          el(
+            "div",
+            {},
+            // „[Bug Report] [App]“ steht vor fast jedem Titel und sagt hier nichts
+            link(i, "issues", { title: i.t }, ohneKopf(i.t)),
+            " ",
+            link(i, "issues", { class: "num" }, kurz(i)),
+            el(
+              "div",
+              { class: "marken", style: "margin-top: 4px" },
+              el("span", { class: "marke-text", style: `--f:var(--${farbe})` }, t("stage")[stufe]),
+              ...prs
+                .slice(0, 3)
+                .map((p) =>
+                  el(
+                    "span",
+                    { class: "meta", title: craftText(craftZu(p)) },
+                    link(p, "pull", {}, kurz(p)),
+                    ` ${t("by")} ${p.a}`,
+                  ),
+                ),
+            ),
+          ),
+        );
+      }
+
       function craftStatus() {
         const c = d.craft?.issues[z.projekt];
         if (!c) return el("p", {}, t("noCraft"));
-        const kurz = (x) => `#${x.n}`;
         const alle = d.prs.filter((p) => imProjekt(p) && craftZu(p));
         const g = gruppen(alle, (p) => [craftZu(p).k]);
         const n = (k) => g.get(k)?.length || 0;
@@ -2340,55 +2796,6 @@
             },
             ...inhalt,
           );
-        const schliesst = (p) => (p.i.length ? el("div", { class: "meta" }, `${t("closes")} `, ...verweise(p)) : null);
-        const pr = (p) =>
-          el(
-            "li",
-            {},
-            el("div", { class: "oben num" }, link(p, "pull", {}, kurz(p)), el("span", {}, `${p.a}, ${alter(p.u)}`)),
-            link(p, "pull", {}, p.t),
-            schliesst(p),
-            craftZu(p).w.length ? marken(craftZu(p)) : null,
-          );
-        const issue = (i) => {
-          const prs = loesungen(i);
-          const [stufe, farbe] = etappe(i, prs);
-          return el(
-            "li",
-            {},
-            el(
-              "span",
-              {
-                class: `punkte${i.krit ? " krit" : ""}`,
-                title: `${t("points")(i.p)}${i.krit ? `, ${t("critical")}` : ""}`,
-              },
-              String(i.p),
-            ),
-            el(
-              "div",
-              {},
-              // „[Bug Report] [App]“ steht vor fast jedem Titel und sagt hier nichts
-              link(i, "issues", { title: i.t }, i.t.replace(/^(\[(bug report|[a-z]+craft)\]\s*)+/i, "")),
-              " ",
-              link(i, "issues", { class: "num" }, kurz(i)),
-              el(
-                "div",
-                { class: "marken", style: "margin-top: 4px" },
-                el("span", { class: "marke-text", style: `--f:var(--${farbe})` }, t("stage")[stufe]),
-                ...prs
-                  .slice(0, 3)
-                  .map((p) =>
-                    el(
-                      "span",
-                      { class: "meta", title: craftText(craftZu(p)) },
-                      link(p, "pull", {}, kurz(p)),
-                      ` ${t("by")} ${p.a}`,
-                    ),
-                  ),
-              ),
-            ),
-          );
-        };
         const staende = Object.entries(STAENDE);
         return el(
           "div",
@@ -2433,7 +2840,9 @@
                 el("h2", {}, t("stands")[wahl.stand]),
                 el("span", { class: "num" }, liste.length.toLocaleString(z.lang)),
               ),
-              ...(liste.length ? stapel("stand", liste, pr, 15) : [el("p", { class: "meta" }, t("none"))]),
+              ...(liste.length
+                ? stapel("stand", liste, (p) => statusZeile(p), 15)
+                : [el("p", { class: "meta" }, t("none"))]),
             ),
             el(
               "section",
@@ -2445,7 +2854,7 @@
                 el("span", { class: "num" }, t("criticalOf")(c.krit)),
               ),
               dringend.length
-                ? el("ul", { class: "liste rang" }, ...dringend.map(issue))
+                ? el("ul", { class: "liste rang" }, ...dringend.map(dringlich))
                 : el("p", { class: "meta" }, t("none")),
             ),
           ),
@@ -2455,6 +2864,148 @@
             t("basisCs"),
             " ",
             quelle(`https://github.com/${d.org}/craft-repo-status-app`, "Craft Status"),
+          ),
+        );
+      }
+
+      // Was jemand jetzt anfangen kann. Die Daten zeigen nur: kein PR, kein Zuständiger; das sagt die Seite dazu.
+      function frei() {
+        const r = d.roadmap?.[z.projekt];
+        const sc = r?.art === "phasen" ? r : null;
+        const schon = new Set();
+        // Dasselbe Issue steht nur in der ersten Gruppe, die es nennt
+        const neu = (k) => !schon.has(k) && !!schon.add(k);
+        const alle = sc?.schritte.flatMap((s) => s.pakete) || [];
+        const pakete = alle.filter((p) => p.frei && trifft(p.nr, p.t));
+        // Auch vergebene Pakete und Fehler belegen ihr Issue: Es ist dann nicht frei
+        for (const p of alle) for (const x of p.links || []) if (!x.pr) schon.add(x.id);
+        const fehler = (sc?.fehler || [])
+          .filter((f) => f.s === "open" && !schon.has(id(fehlerRef(f.n))) && trifft(f.n, f.t))
+          .sort(nachGrad);
+        for (const f of sc?.fehler || []) schon.add(id(fehlerRef(f.n)));
+        const vergeben = new Set(d.issues.filter((i) => i.as.length).map(id));
+        // Anders als loesungen(): auch PRs ohne Craft-Stand und aus anderen Repos zählen
+        const inArbeit = new Set(d.prs.flatMap((p) => p.i.map(id)));
+        const craft = d.craft?.issues[z.projekt];
+        const issues = (craft?.liste || []).filter(
+          (i) =>
+            !i.info &&
+            !vergeben.has(id(i)) &&
+            !inArbeit.has(id(i)) &&
+            !d.prs.some((p) => p.r === i.r && nenntNummer(p, i)) &&
+            passt(i) &&
+            neu(id(i)),
+        );
+        const reviews = d.prs
+          .filter((p) => !mein(p) && craftZu(p)?.k === "reviewable" && passt(p))
+          .sort((a, b) => b.u.localeCompare(a.u));
+        const teile = [
+          ["items", pakete, paket, "", "pakete"],
+          ["bugs", fehler, fehlerZeile, "", "pakete fehler"],
+          ["issues", issues, dringlich, "liste", "rang"],
+          ["reviews", reviews, (p) => statusZeile(p), "liste", null, 15],
+        ].filter(([, l]) => l.length);
+        const teil = ([k, l, bau, klasse, ul, erste = 6]) =>
+          el(
+            "section",
+            { id: `frei-${k}`, class: klasse },
+            el(
+              "div",
+              { class: "kopf" },
+              el("h2", {}, t("takeParts")[k]),
+              el("span", { class: "num" }, String(l.length)),
+            ),
+            ...stapel(`frei-${k}`, l, bau, erste, ul),
+          );
+        const links = teile.filter(([k]) => k !== "reviews");
+        const n = teile.reduce((a, [, l]) => a + l.length, 0);
+        return el(
+          "div",
+          {},
+          titel(t("headTake")(n)),
+          el(
+            "p",
+            { class: "meta", style: "max-width: 80ch" },
+            n ? t("takeNote") : z.suche ? t("none") : craft ? t("takeEmpty") : null,
+          ),
+          craft ? null : el("p", { class: "meta", style: "max-width: 80ch" }, t("noCraft")),
+          // Sprungmarken: Auf dem Handy liegen die Gruppen weit untereinander
+          teile.length > 1
+            ? el(
+                "div",
+                { class: "filter" },
+                ...teile.map(([k, l]) =>
+                  el(
+                    "button",
+                    { type: "button", id: `zu-${k}`, on: () => $(`frei-${k}`).scrollIntoView({ block: "start" }) },
+                    t("takeParts")[k],
+                    el("span", { class: "num" }, String(l.length)),
+                  ),
+                ),
+              )
+            : null,
+          n
+            ? el(
+                "div",
+                { class: "zwei nehmen" },
+                links.length ? el("div", { class: "gruppe" }, ...links.map(teil)) : null,
+                reviews.length ? teil(teile.at(-1)) : null,
+              )
+            : null,
+        );
+      }
+
+      const nurMeineKnopf = () =>
+        el(
+          "button",
+          {
+            type: "button",
+            id: "nur-meine",
+            class: "nur-meine",
+            "aria-pressed": String(z.suche === d.ich),
+            on: () => setze({ suche: z.suche === d.ich ? "" : d.ich }),
+          },
+          t("onlyMine"),
+        );
+
+      // Gemergte PRs der letzten 14 Tage, je Kalendertag in der Zeit des Browsers
+      function gemergt() {
+        const alle = (Array.isArray(d.gemergt) ? d.gemergt : []).filter(
+          // Nach einer Pause ist der Bestand älter als das Zeitfenster
+          (p) => Date.now() - new Date(p.m) < 14 * 864e5 && imProjekt(p),
+        );
+        const l = alle.filter(passt).sort((a, b) => b.m.localeCompare(a.m));
+        // Nur die Suche ist leer: dann wäre „Nichts gemergt“ falsch
+        const nurFilter = alle.length && !l.length;
+        const tag = (zeit) => new Date(zeit).setHours(0, 0, 0, 0);
+        const heute = tag(Date.now());
+        const kopf = (ms) => {
+          const vor = Math.round((heute - ms) / 864e5);
+          const datum = new Date(ms).toLocaleDateString(z.lang, { weekday: "long", day: "numeric", month: "long" });
+          if (vor > 1) return datum;
+          const wort = new Intl.RelativeTimeFormat(z.lang, { numeric: "auto" }).format(-vor, "day");
+          return `${wort[0].toUpperCase()}${wort.slice(1)}, ${datum}`;
+        };
+        const uhr = (iso) => new Date(iso).toLocaleTimeString(z.lang, { hour: "2-digit", minute: "2-digit" });
+        return el(
+          "div",
+          {},
+          titel(
+            nurFilter ? t("none") : t("headMerged")(l.length, l.filter(mein).length),
+            alle.length ? nurMeineKnopf() : null,
+          ),
+          nurFilter ? null : el("p", { class: "meta hinweis" }, t(l.length ? "mergedHint" : "mergedNone")),
+          el(
+            "div",
+            { class: "tage" },
+            ...[...gruppen(l, (p) => [tag(p.m)])].map(([ms, prs]) =>
+              el(
+                "section",
+                { class: "liste" },
+                el("div", { class: "kopf" }, el("h2", {}, kopf(ms)), el("span", { class: "num" }, String(prs.length))),
+                ...stapel(`tag-${ms}`, prs, (p) => statusZeile(p, uhr(p.m), null), 20),
+              ),
+            ),
           ),
         );
       }
@@ -2512,6 +3063,7 @@
                     `: ${p.l.x}`,
                   )
                 : null,
+              p.pr && mein(p) ? ueberschneidung(p) : null,
               el(
                 "button",
                 {
@@ -2711,7 +3263,7 @@
         const plan = (r) => !!d.roadmap?.[r]?.art;
         const fuer = z.projekt === "me";
         const dabei = gewaehlt.includes(z.projekt);
-        const eigene = NUR_PROJEKT.filter((a) => dabei && (a === "status" || plan(z.projekt)));
+        const eigene = NUR_PROJEKT.filter((a) => dabei && (a !== "roadmap" || plan(z.projekt)));
         const ansicht = fuer
           ? "me"
           : NUR_PROJEKT.includes(z.ansicht) && !eigene.includes(z.ansicht)
@@ -2785,11 +3337,12 @@
         // Auf dem Handy den gewählten Reiter ins Bild holen
         for (const nav of [$("projekte"), $("ansichten")]) {
           const an = nav.querySelector('[aria-pressed="true"]');
-          if (an) nav.scrollLeft = an.offsetLeft - nav.offsetLeft - 40;
+          if (an) nav.scrollLeft = an.offsetLeft - nav.offsetLeft - (nav.clientWidth - an.offsetWidth) / 2;
+          nav.style.setProperty("--li", nav.scrollLeft > 4 ? "24px" : "0px");
         }
-        $("suche").hidden = fuer || ["roadmap", "links"].includes(ansicht);
+        $("suche").hidden = fuer || ansicht === "roadmap";
         $("inhalt").className = z.projekt === "all" ? "dicht" : "";
-        const bau = { me: fuerMich, links: netz, roadmap, status: craftStatus }[ansicht];
+        const bau = { me: fuerMich, links: netz, roadmap, status: craftStatus, take: frei, merged: gemergt }[ansicht];
         $("inhalt").replaceChildren(...(bau ? [bau()] : prAnsicht(ansicht)));
 
         // Neu gebaut heißt: Der Fokus der Tastatur wäre sonst weg
@@ -2804,24 +3357,10 @@
         const gruppiert = ansicht === "board" || (ansicht === "map" && z.projekt !== "all");
         const treffer = d.prs.filter(passt);
         const prs = gruppiert ? treffer : treffer.filter((p) => !z.aus.includes(p.s));
-        const nurMeine = z.suche === d.ich;
         const wert = (n) => n.toLocaleString(z.lang);
         const leer = !prs.length && ansicht !== "people";
         return [
-          titel(
-            t("headPrs")(wert(treffer.length), wert(zahl(treffer, "approved"))),
-            el(
-              "button",
-              {
-                type: "button",
-                id: "nur-meine",
-                class: "nur-meine",
-                "aria-pressed": String(nurMeine),
-                on: () => setze({ suche: nurMeine ? "" : d.ich }),
-              },
-              t("onlyMine"),
-            ),
-          ),
+          titel(t("headPrs")(wert(treffer.length), wert(zahl(treffer, "approved"))), nurMeineKnopf()),
           gruppiert
             ? null
             : el(
@@ -2887,7 +3426,7 @@
             if (geladen !== s.stempel) d = await hole("/daten");
             geladen = s.stempel;
             const y = scrollY;
-            const klappen = () => [...document.querySelectorAll("details")];
+            const klappen = () => [...document.querySelectorAll("details:not(.nachbarn)")];
             const offen = klappen().map((x) => x.open);
             zeichne();
             if (klappen().length === offen.length) klappen().forEach((x, n) => (x.open = offen[n]));
@@ -2899,7 +3438,7 @@
             : hilfe
               ? t("help")[hilfe][0]
               : s.fehler.length
-                ? t("failed")(s.fehler.join(", "))
+                ? t("failed")(s.fehler.map((f) => t("parts")[f] || f).join(", "))
                 : d.zeit
                   ? t("asOf")(alter((z.projekt === "me" && s.geprueft) || d.zeit))
                   : t("never");
@@ -2907,6 +3446,8 @@
           if (s.laeuft) naechster = 1500;
         } catch {
           $("stand").textContent = t("offline");
+          // Ohne Daten bliebe die Seite sonst leer
+          if (!d) $("inhalt").replaceChildren(el("p", { class: "meta", role: "alert" }, t("offlineHelp")));
         }
         clearTimeout(takt.uhr);
         takt.uhr = setTimeout(takt, naechster);
@@ -2933,6 +3474,10 @@
         }
         takt();
       });
+      for (const nav of [$("projekte"), $("ansichten")])
+        nav.addEventListener("scroll", () => nav.style.setProperty("--li", nav.scrollLeft > 4 ? "24px" : "0px"), {
+          passive: true,
+        });
       for (const art of ["pointerover", "focusin"]) document.addEventListener(art, tipp);
       document.addEventListener("scroll", () => ($("tipp").hidden = true), { passive: true });
       zeichne();
