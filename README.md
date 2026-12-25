@@ -2,6 +2,16 @@
 
 **English.** A local page for contributors to the open-source Craft apps by ArtCraft (GitHub organisation `storytold`). It shows the open pull requests, who works on what, how far each roadmap is, and what is waiting for you. You choose the projects. It only reads from GitHub and never writes to it. This is an unofficial community tool.
 
+## Screenshots / Bilder
+
+| For me: what needs you<br>Für mich: was auf dich wartet | Roadmap: SoundCraft Phase 1<br>Roadmap: SoundCraft Phase 1 |
+| --- | --- |
+| [![List of PRs and issues that need you, next to a list of new comments to read](bilder/for-me.png)](bilder/for-me.png) | [![SoundCraft roadmap with a progress bar and coloured work items in eight areas](bilder/roadmap.png)](bilder/roadmap.png) |
+| **Craft Status: what PRs still need, what to fix first**<br>**Craft Status: was PRs noch fehlt, was zuerst dran ist** | **Map: one square per open PR**<br>**Karte: ein Kästchen je offenem PR** |
+| [![Bar of all open PRs by status, with the PRs ready for review and the most urgent issues](bilder/craft-status.png)](bilder/craft-status.png) | [![Open PRs as coloured squares: approved, changes requested, waiting for review, draft](bilder/map.png)](bilder/map.png) |
+
+Click a picture to enlarge it. The page also has a light theme and a German version. / Klick auf ein Bild vergrößert es. Die Seite gibt es auch hell und auf Deutsch.
+
 ## Start
 
 1. Install [Python](https://www.python.org/downloads/) 3.12 or newer and the [GitHub CLI](https://cli.github.com).
