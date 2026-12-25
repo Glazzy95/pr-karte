@@ -9,14 +9,13 @@ Nicht übernommen: Qualitätsnote, Downloads und die kostenpflichtigen Claude-Zu
 import math
 import re
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
-# Reihenfolge = wie nah am Merge / order = how close to landing
-STAENDE = ("landable", "reviewable", "noci", "checking", "conflict", "work", "draft")
-
+# shortcut: nur die 40 neuesten Gespräche je PR; seitenweise laden, falls ein älteres offenes den Stand verfälscht
 PR_FELDER = """number title isDraft mergeable reviewDecision headRefOid repository{name}
 latestOpinionatedReviews(first:10){nodes{state commit{oid}}}
-reviewThreads(first:40){nodes{isResolved isOutdated comments(first:1){nodes{author{login __typename} body}}}}
+reviewThreads(last:40){nodes{isResolved isOutdated comments(first:1){nodes{author{login __typename} body}}}}
 commits(last:1){nodes{commit{statusCheckRollup{contexts(first:60){nodes{
 ...on CheckRun{name status conclusion} ...on StatusContext{context state}}}}}}}"""
 
@@ -26,23 +25,29 @@ pullRequests(first:50,after:$nach,states:OPEN){pageInfo{hasNextPage endCursor} n
     + PR_FELDER
     + "}}}}"
 )
-# Gleiche Felder mit gleichen Argumenten legt GraphQL zusammen, darum doppelt genannt.
 KOMMENTAR = "author{login __typename} createdAt url bodyText"
-Q_MEINE = (
-    """query($prs:String!,$fremd:String!,$bitte:String!,$issues:String!){rateLimit{remaining}
-prs:search(query:$prs,type:ISSUE,first:20){nodes{...on PullRequest{"""
-    + PR_FELDER
-    + f""" ...Verlauf
-commits(last:1){{nodes{{commit{{committedDate author{{user{{login}}}}}}}}}}}}}}}}
-fremd:search(query:$fremd,type:ISSUE,first:20){{nodes{{...Verlauf}}}}
-bitte:search(query:$bitte,type:ISSUE,first:10){{nodes{{...Verlauf}}}}
-issues:search(query:$issues,type:ISSUE,first:100){{nodes{{...on Issue{{
-number title createdAt repository{{name}} author{{login}}
-comments(last:30){{nodes{{{KOMMENTAR}}}}}}}}}}}}}
+VERLAUF = f"""
 fragment Verlauf on PullRequest{{number title createdAt repository{{name}} author{{login}}
 comments(last:30){{nodes{{{KOMMENTAR}}}}} reviews(last:20){{nodes{{{KOMMENTAR} state}}}}
-reviewThreads(first:40){{nodes{{isResolved isOutdated mit:comments(first:10){{nodes{{author{{login}}}}}}
+reviewThreads(last:40){{nodes{{isResolved isOutdated mit:comments(first:10){{nodes{{author{{login}}}}}}
 letzter:comments(last:1){{nodes{{{KOMMENTAR}}}}}}}}}}}"""
+SUCHE = """query($q:String!,$n:Int!){rateLimit{remaining}
+treffer:search(query:$q,type:ISSUE,first:$n){issueCount nodes{"""
+# Vier Abfragen statt einer: GitHub bricht nach etwa 10 s ab, und das trifft Leute mit vielen PRs.
+# Gleiche Felder mit gleichen Argumenten legt GraphQL zusammen, darum doppelt genannt.
+Q_EIGENE = (
+    SUCHE
+    + "...on PullRequest{"
+    + PR_FELDER
+    + """ ...Verlauf
+commits(last:1){nodes{commit{committedDate author{user{login}}}}}}}}}"""
+    + VERLAUF
+)
+Q_FREMDE = SUCHE + "...Verlauf}}}" + VERLAUF
+Q_BETEILIGT = (
+    SUCHE
+    + f"""...on Issue{{number title createdAt repository{{name}} author{{login}}
+comments(last:30){{nodes{{{KOMMENTAR}}}}}}}}}}}}}"""
 )
 Q_ISSUES = """query($org:String!,$repo:String!,$nach:String){repository(owner:$org,name:$repo){
 releases(first:1,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName}}
@@ -268,13 +273,16 @@ def lade_meine(gh: Callable, org: str, ich: str) -> dict:
     """Stand der eigenen PRs, offene Punkte und der Rest des GitHub-Kontingents."""
     # shortcut: je Suche nur die zuletzt geänderten (20 eigene, 20 fremde PRs, 100 Issues), mehr macht jeden Abruf teurer
     offen = f"org:{org} is:open sort:updated-desc"
-    d = gh(
-        Q_MEINE,
-        prs=f"{offen} is:pr author:{ich}",
-        fremd=f"{offen} is:pr involves:{ich} -author:{ich}",
-        bitte=f"{offen} is:pr review-requested:{ich}",
-        issues=f"{offen} is:issue involves:{ich}",
-    )
+    suchen = {
+        "prs": (Q_EIGENE, f"{offen} is:pr author:{ich}", 20),
+        "fremd": (Q_FREMDE, f"{offen} is:pr involves:{ich} -author:{ich}", 20),
+        "bitte": (Q_FREMDE, f"{offen} is:pr review-requested:{ich}", 10),
+        "issues": (Q_BETEILIGT, f"{offen} is:issue involves:{ich}", 100),
+    }
+    with ThreadPoolExecutor(4) as pool:
+        laufend = {k: pool.submit(gh, frage, q=q, n=n) for k, (frage, q, n) in suchen.items()}
+        antworten = {k: f.result() for k, f in laufend.items()}
+    d = {k: a["treffer"] for k, a in antworten.items()}
     prs = [(n, pr_stand(n)) for n in d["prs"]["nodes"] if n]
     punkte = [handlung(n, ich, "eigen", s) for n, s in prs]
     bitte = {n["title"] + str(n["number"]): n for n in d["bitte"]["nodes"] if n}
@@ -285,7 +293,9 @@ def lade_meine(gh: Callable, org: str, ich: str) -> dict:
     return {
         "prs": {f"{n['repository']['name']}#{n['number']}": s for n, s in prs},
         "punkte": sorted(punkte, key=lambda p: not p["todo"]),
-        "rest": d["rateLimit"]["remaining"],
+        # Geladen und vorhanden: die Seite sagt, wenn die Suche nicht alles zeigt
+        "mengen": {k: [len(d[k]["nodes"]), d[k]["issueCount"]] for k in d},
+        "rest": min(a["rateLimit"]["remaining"] for a in antworten.values()),
     }
 
 

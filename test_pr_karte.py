@@ -1,5 +1,6 @@
-"""test_pr_karte 2.2.0: Tests ohne Netz / offline tests: python -m unittest test_pr_karte"""
+"""test_pr_karte 2.2.1: Tests ohne Netz / offline tests: python -m unittest test_pr_karte"""
 
+import contextlib
 import importlib.util
 import json
 import unittest
@@ -494,6 +495,111 @@ class Karte(unittest.TestCase):
             self.assertEqual(karte.status["hilfe"], "gh-login")
             self.assertFalse(karte.aktualisiere())
             self.assertFalse(karte.status["laeuft"])
+
+    def test_teilausfall_behaelt_alten_stand(self):
+        alt_plan = {s: [] for s in karte.HUB_SCHRITTE}
+        d = {
+            "prs": {"x#1": {**karte.pr_kurz(pr(1)), "r": "x"}},
+            "stand": {},
+            "meine": [],
+            "issues": [{"r": "x", "n": 5, "as": ["wer"]}],
+            "nachbarn": {"x#1": [{"id": "x#2"}]},
+            "gemergt": [{"r": "x", "n": 9}],
+            "gemergt_stand": {"x": "2026-12-24T00:00:00Z"},
+            "roadmap": {"x": {"art": "alt"}},
+            "plan": alt_plan,
+            "craft": {
+                "prs": {},
+                "issues": {"x": {"liste": [{"r": "x", "n": n, "info": False} for n in (5, 6)]}},
+                "zeit": {"x": "2026-12-24T23:00:00+00:00"},
+            },
+        }
+        aus = ("lade_repo", "suche", "sammle_gemergt", "lade_nachbarn", "lade_roadmap", "lade_craft")
+        with contextlib.ExitStack() as s:
+            for name in aus:
+                s.enter_context(mock.patch.object(karte, name, side_effect=RuntimeError(name)))
+            s.enter_context(mock.patch.object(karte.craft_status, "lade_meine", side_effect=RuntimeError))
+            s.enter_context(mock.patch.dict(karte.status, fehler=[], fertig=0, gesamt=0))
+            s.enter_context(mock.patch.dict(karte.takt, rest=5000))
+            s.enter_context(self.assertLogs(karte.log))
+            start = datetime(2026, 12, 25, tzinfo=UTC)
+            karte.lade_alles(d, {"x": {"prs": 2000, "issues": 2}}, {"projekte": ["x"], "alle": False}, start, voll=True)
+            fehler = set(karte.status["fehler"])
+            self.assertEqual(karte.status["fertig"], karte.status["gesamt"])
+        # `voll` lädt auch einen frischen Craft Status neu
+        teile = {"x", "issues", "kommentare", "gemergt", "nachbarn", "x (Roadmap)", "x (Craft Status)"}
+        self.assertEqual(fehler, teile)
+        self.assertEqual((list(d["prs"]), d["nachbarn"]), (["x#1"], {"x#1": [{"id": "x#2"}]}))
+        self.assertEqual((d["gemergt"], d["roadmap"]), ([{"r": "x", "n": 9}], {"x": {"art": "alt"}}))
+        self.assertEqual(d["gemergt_stand"], {"x": "2026-12-24T00:00:00Z"})
+        self.assertEqual(d["craft"]["zeit"], {"x": "2026-12-24T23:00:00+00:00"})
+        self.assertEqual([i["frei"] for i in d["craft"]["issues"]["x"]["liste"]], [False, True])
+
+    def test_plan_faellt_aus(self):
+        paket = {"nr": "1.1", "t": "T", "text": "", "url": "u", "g": "", "hand": False, "refs": []}
+        plan = {s: [paket] for s in karte.HUB_SCHRITTE}
+        ziel = "\n".join(f"### {n}. Schritt" for n in range(1, 9))
+        repo = {
+            "issue": {"comments": {"nodes": [{"databaseId": karte.ZIELLINIEN, "body": ziel}]}},
+            "kurz": {"text": ""},
+            "lang": {"text": ""},
+            "fehler": None,
+        }
+        with (
+            mock.patch.object(karte, "gh", return_value={"repository": repo}),
+            mock.patch.object(karte, "lade_refs", return_value={}),
+            mock.patch.object(karte, "lade_hub", side_effect=OSError),
+            mock.patch.dict(karte.status, fehler=[]),
+            self.assertLogs(karte.log),
+        ):
+            r = karte.lade_soundcraft([], plan)
+            self.assertEqual(karte.status["fehler"], ["plan"])
+            with self.assertRaises(OSError):
+                karte.lade_soundcraft([], {})
+            neu = {}
+            with mock.patch.object(karte, "lade_hub", return_value=[paket]):
+                karte.lade_soundcraft([], neu)
+            self.assertEqual(neu, plan)
+        self.assertEqual([len(s["pakete"]) for s in r["schritte"]], [1] * 8)
+
+    def test_frei(self):
+        def issue(n, info=False):
+            return {"r": "a", "n": n, "info": info}
+
+        liste = [issue(1), issue(2), issue(3), issue(4), issue(5, True), issue(30)]
+        vergeben = [{"r": "a", "n": 2, "as": ["wer"]}, {"r": "a", "n": 1, "as": []}, {"r": "b", "n": 1, "as": ["wer"]}]
+        # Ein PR aus einem anderen Repo schließt a#3; die Nummer im Titel gilt nur im eigenen
+        prs = [{"r": "b", "t": "Fix #1", "i": [{"r": "a", "n": 3}]}, {"r": "a", "t": "Fix (#4)", "i": []}]
+        karte.markiere_frei(liste, vergeben, prs)
+        self.assertEqual([i["n"] for i in liste if i["frei"]], [1, 30])
+
+    def test_mengen(self):
+        def gh(_frage, q, n):
+            eigene = "author:ich" in q and "-author" not in q
+            treffer = {"nodes": [None], "issueCount": 151} if eigene else {"nodes": [], "issueCount": 0}
+            return {"rateLimit": {"remaining": n}, "treffer": treffer}
+
+        neu = craft_status.lade_meine(gh, "org", "ich")
+        self.assertEqual(neu["rest"], 10)
+        self.assertEqual((neu["mengen"]["prs"], neu["mengen"]["issues"]), ([1, 151], [0, 0]))
+
+    def test_kurz_merkt_mengen(self):
+        neu = {"punkte": [], "mengen": {"prs": [20, 151]}, "prs": {}, "rest": 4000}
+        d = {"punkte": [], "mengen": {"prs": [20, 150]}}
+        with (
+            mock.patch.dict(karte.ich, login="ich"),
+            mock.patch.dict(karte.takt),
+            mock.patch.dict(karte.status),
+            mock.patch.object(karte, "lies_einstellungen", return_value={"projekte": ["x"], "alle": False}),
+            mock.patch.object(karte, "lies_bestand", return_value=d),
+            mock.patch.object(karte.craft_status, "lade_meine", return_value=neu),
+            mock.patch.object(karte, "speichere") as speichere,
+        ):
+            karte.aktualisiere_kurz()
+            karte.aktualisiere_kurz()
+        # Nur die Änderung wird gespeichert
+        speichere.assert_called_once()
+        self.assertEqual(d["mengen"], {"prs": [20, 151]})
 
     def test_dringlichkeit(self):
         jetzt = datetime(2026, 12, 24, tzinfo=UTC)

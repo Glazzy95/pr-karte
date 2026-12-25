@@ -1,9 +1,9 @@
-# pr-karte.py, Version 2.2.0
+# pr-karte.py, Version 2.2.1
 # /// script
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""pr-karte 2.2.0: lokale Karte der offenen PRs der Craft-Apps / local map of the Craft apps' open PRs.
+"""pr-karte 2.2.1: lokale Karte der offenen PRs der Craft-Apps / local map of the Craft apps' open PRs.
 
 Aufruf / usage: python pr-karte.py [--neu] [--nur-laden] [--kein-browser]
 Liest nur: GitHub über das angemeldete `gh`, den SoundCraft-Plan direkt von HUB.
@@ -32,7 +32,7 @@ from pathlib import Path
 
 import craft_status
 
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 ORG = "storytold"
 PORT = 47835
 HIER = Path(__file__).resolve().parent
@@ -640,10 +640,23 @@ def lade_fehler(text: str) -> list[dict]:
     return [bewerte_fehler(f, g[f"i{f['n']}"], prs) for f in liste if g.get(f"i{f['n']}")]
 
 
-def lade_soundcraft(prs: list[dict]) -> dict:
+def lade_soundcraft(prs: list[dict], plan: dict[str, list[dict]]) -> dict:
+    """`plan` merkt sich die Pakete je Schritt: Fällt der fremde Hub aus, kommt nur ihre Liste von früher."""
+
+    def schritt(name: str) -> list[dict]:
+        try:
+            plan[name] = lade_hub(name)
+        except Exception:
+            if name not in plan:
+                raise
+            log.exception("Plan %s", name)
+            if "plan" not in status["fehler"]:
+                status["fehler"].append("plan")
+        return plan[name]
+
     with ThreadPoolExecutor(4) as pool:
         gemeldet = pool.submit(gh, Q_SC, org=ORG, fehler=FEHLERLISTE)
-        hub = list(pool.map(lade_hub, HUB_SCHRITTE))
+        hub = list(pool.map(schritt, HUB_SCHRITTE))
         g = gemeldet.result()["repository"]
     kommentare = g["issue"]["comments"]["nodes"]
     ziel = lies_ziellinien(next(k["body"] for k in kommentare if k["databaseId"] == ZIELLINIEN))
@@ -660,10 +673,10 @@ def lade_soundcraft(prs: list[dict]) -> dict:
     }
 
 
-def lade_roadmap(repo: str, prs: list[dict]) -> dict | None:
+def lade_roadmap(repo: str, prs: list[dict], plan: dict[str, list[dict]]) -> dict | None:
     """Roadmap eines Projekts; None, wenn es keine lesbare hat."""
     if repo == "soundcraft":
-        return lade_soundcraft(prs)
+        return lade_soundcraft(prs, plan)
     datei = gh(Q_ROADMAP, org=ORG, repo=repo)["repository"]["kurz"]
     text = ((datei or {}).get("text") or "").replace("\r", "")
     if repo == "loopcraft":
@@ -678,6 +691,15 @@ def lade_craft(repo: str) -> dict:
         issues = pool.submit(craft_status.lade_issues, gh, ORG, repo)
         prs = craft_status.lade_prs(gh, ORG, repo)
         return {"prs": prs, "issues": issues.result()}
+
+
+def markiere_frei(liste: list[dict], issues: list[dict], prs: list[dict]) -> None:
+    """Dringende Issues ohne Zuständigen, ohne offenen PR und ohne Rückfrage bekommen `frei`."""
+    belegt = {f"{i['r']}#{i['n']}" for i in issues if i["as"]}
+    belegt |= {f"{i['r']}#{i['n']}" for p in prs for i in p["i"]}
+    belegt |= {f"{p['r']}#{n}" for p in prs for n in re.findall(r"#(\d+)", p["t"])}
+    for i in liste:
+        i["frei"] = not i["info"] and f"{i['r']}#{i['n']}" not in belegt
 
 
 def craft_dran(repos: dict[str, dict], projekte: list[str], zeiten: dict, jetzt: datetime, rest: int) -> list[str]:
@@ -764,7 +786,7 @@ def lade_repos(d: dict) -> dict[str, dict]:
     ich["login"] = g["viewer"]["login"]
     if d.get("ich") != ich["login"]:
         # Anderes Konto: Eigenes vom vorigen darf nicht stehen bleiben
-        d.update(ich=ich["login"], meine=[], issues=[], punkte=[], nachbarn={})
+        d.update(ich=ich["login"], meine=[], issues=[], punkte=[], nachbarn={}, mengen={})
     aus = {
         r["name"]: {
             "name": anzeigename(r["name"], r["description"]),
@@ -827,7 +849,7 @@ def lade_alles(d: dict, repos: dict[str, dict], wahl: dict, start: datetime, vol
     dran = [n for n in repos if n in dabei and (repos[n]["prs"] or n in bekannt)]
     craft = d.setdefault("craft", {"prs": {}, "issues": {}})
     zeiten = {k: v for k, v in craft.get("zeit", {}).items() if k in projekte}
-    craft_neu = craft_dran(repos, projekte, zeiten, start, takt["rest"])
+    craft_neu = craft_dran(repos, projekte, {} if voll else zeiten, start, takt["rest"])
     status["gesamt"] = len(dran) + len(projekte) + len(craft_neu) + 4
 
     def teil(name: str, f: Callable, *args) -> object:
@@ -882,7 +904,10 @@ def lade_alles(d: dict, repos: dict[str, dict], wahl: dict, start: datetime, vol
         nah = pool.submit(teil, "nachbarn", lade_nachbarn, d["meine"], d["prs"], dabei)
         alle_prs = [*d["prs"].values(), *d["meine"]]
         alt = d.get("roadmap") or {}
-        plaene = {n: pool.submit(teil, f"{n} (Roadmap)", lade_roadmap, n, alle_prs) for n in projekte}
+        plaene = {
+            n: pool.submit(teil, f"{n} (Roadmap)", lade_roadmap, n, alle_prs, d.setdefault("plan", {}))
+            for n in projekte
+        }
         d["roadmap"] = {
             n: f.result() or (alt.get(n) if f"{n} (Roadmap)" in status["fehler"] else None) for n, f in plaene.items()
         }
@@ -901,9 +926,11 @@ def lade_alles(d: dict, repos: dict[str, dict], wahl: dict, start: datetime, vol
     craft["prs"] = {k: v for k, v in craft["prs"].items() if k.split("#")[0] in projekte}
     craft["issues"] = {k: v for k, v in craft["issues"].items() if k in projekte}
     craft["zeit"] = zeiten
+    for x in craft["issues"].values():
+        markiere_frei(x["liste"], d["issues"], list(d["prs"].values()))
     if p := punkte.result():
         craft["prs"].update(p["prs"])
-        d["punkte"] = p["punkte"]
+        d.update(punkte=p["punkte"], mengen=p["mengen"])
         status["geprueft"] = jetzt
         takt["rest"] = p["rest"]
     d["zeit"] = jetzt
@@ -920,9 +947,10 @@ def aktualisiere_kurz() -> None:
         takt["rest"] = neu["rest"]
         d = lies_bestand()
         prs = d.setdefault("craft", {"prs": {}, "issues": {}})["prs"]
-        if d.get("punkte") != neu["punkte"] or any(prs.get(k) != s for k, s in neu["prs"].items()):
+        eigenes = {k: neu[k] for k in ("punkte", "mengen")}
+        if any(d.get(k) != w for k, w in eigenes.items()) or any(prs.get(k) != s for k, s in neu["prs"].items()):
             prs.update(neu["prs"])
-            d["punkte"] = neu["punkte"]
+            d.update(eigenes)
             speichere(d)
             status["stempel"] += 1
         status["geprueft"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -996,7 +1024,7 @@ class Dienst(BaseHTTPRequestHandler):
             aus |= {"prs": list(d["prs"].values()), "org": ORG, "wahl": lies_einstellungen()}
             aus |= {k: d.get(k) for k in ("ich", "roadmap", "craft", "repos")}
             aus |= {"punkte": d.get("punkte", []), "vorschlag": d.get("vorschlag", [])}
-            aus |= {"nachbarn": d.get("nachbarn", {}), "gemergt": d.get("gemergt", [])}
+            aus |= {"nachbarn": d.get("nachbarn", {}), "gemergt": d.get("gemergt", []), "mengen": d.get("mengen", {})}
             self.antwort(200, json.dumps(aus).encode(), "application/json")
         elif self.path == "/status":
             takt["seite"] = time.monotonic()
@@ -1058,6 +1086,9 @@ def main() -> int:
         server = Server(("127.0.0.1", PORT), Dienst)
     except OSError:
         print(f"Läuft schon / already running: {adresse}")
+        if a.neu:
+            print("--neu: erst das Fenster PR-Karte schließen / close the PR-Karte window first")
+            return 1
         if not a.kein_browser:
             webbrowser.open(adresse)
         return 0

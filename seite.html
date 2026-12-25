@@ -1265,9 +1265,6 @@
           sharedFiles: (n) => `${n} shared ${n === 1 ? "file" : "files"}`,
           filesMore: (n) => `and ${n} more`,
           free: (n) => `Free to pick up (${n})`,
-          freeHead: "Free to pick up",
-          freeNote:
-            "Items with an open issue, without an open PR and without an assignee. Ask in the issue before you start.",
           headZahlen: (name, p) => (p == null ? `${name}: readiness` : `${name} is about ${p} % ready for real work`),
           numbers: "Headline numbers",
           areas: "By area",
@@ -1289,6 +1286,13 @@
           justNew: "To read",
           fresh: "New",
           markSeen: "Mark all as seen",
+          limited: (l) => `You have more than this list can check. Checked, most recently changed first: ${l}.`,
+          amounts: {
+            prs: (a, b) => `${a} of ${b} own PRs`,
+            fremd: (a, b) => `${a} of ${b} PRs by others`,
+            bitte: (a, b) => `${a} of ${b} review requests`,
+            issues: (a, b) => `${a} of ${b} issues`,
+          },
           basisMe:
             "Your turn means: a failed check, requested changes, a conflict or a finding on your PR, a review asked of you, an open thread where someone else had the last word, or a new comment with your name in it. To read are other comments after your last one and open bot notes. Your own push counts as an answer. A ticked-off item returns when something new happens; ticks are stored in this browser only. While this page is open, it checks every 2 minutes and reloads everything every 30.",
           map: "Map",
@@ -1370,7 +1374,7 @@
           asOf: (t) => `Updated ${t}`,
           never: "No data yet",
           failed: (l) => `Not updated: ${l}`,
-          parts: { nachbarn: "same files", gemergt: "merged PRs", kommentare: "comments" },
+          parts: { plan: "SoundCraft plan", nachbarn: "same files", gemergt: "merged PRs", kommentare: "comments" },
           offline: "Local server not reachable",
           offlineHelp: "The local server does not answer. Start PR-Karte again; this page then loads by itself.",
           done: "My finished PRs",
@@ -1475,9 +1479,6 @@
           sharedFiles: (n) => `${n} ${n === 1 ? "gemeinsame Datei" : "gemeinsame Dateien"}`,
           filesMore: (n) => `und ${n} weitere`,
           free: (n) => `Frei zum Greifen (${n})`,
-          freeHead: "Frei zum Greifen",
-          freeNote:
-            "Pakete mit offenem Issue, ohne offenen PR und ohne Zuständigen. Frag im Issue nach, bevor du anfängst.",
           headZahlen: (name, p) => (p == null ? `${name}: Reife` : `${name} ist etwa zu ${p} % reif für echte Arbeit`),
           numbers: "Kennzahlen",
           areas: "Nach Bereich",
@@ -1498,6 +1499,13 @@
           justNew: "Zum Lesen",
           fresh: "Neu",
           markSeen: "Alles als gesehen markieren",
+          limited: (l) => `Du hast mehr, als diese Liste prüfen kann. Geprüft, zuletzt geänderte zuerst: ${l}.`,
+          amounts: {
+            prs: (a, b) => `${a} von ${b} eigenen PRs`,
+            fremd: (a, b) => `${a} von ${b} PRs anderer`,
+            bitte: (a, b) => `${a} von ${b} Review-Bitten`,
+            issues: (a, b) => `${a} von ${b} Issues`,
+          },
           basisMe:
             "Du bist dran heißt: fehlgeschlagene Prüfung, erbetene Änderung, Konflikt oder Fund an deinem PR, ein von dir erbetenes Review, ein offenes Gespräch mit fremdem letzten Wort oder ein neuer Kommentar mit deinem Namen. Zum Lesen sind andere Kommentare nach deinem letzten und offene Bot-Hinweise. Dein Push zählt als Antwort. Abgehaktes kommt zurück, sobald etwas Neues passiert; die Haken merkt sich nur dieser Browser. Solange diese Seite offen ist, prüft sie alle 2 Minuten und lädt alle 30 Minuten alles neu.",
           map: "Karte",
@@ -1588,7 +1596,12 @@
           asOf: (t) => `Stand ${t}`,
           never: "Noch keine Daten",
           failed: (l) => `Nicht aktualisiert: ${l}`,
-          parts: { nachbarn: "gleiche Dateien", gemergt: "gemergte PRs", kommentare: "Kommentare" },
+          parts: {
+            plan: "SoundCraft-Plan",
+            nachbarn: "gleiche Dateien",
+            gemergt: "gemergte PRs",
+            kommentare: "Kommentare",
+          },
           offline: "Lokaler Dienst nicht erreichbar",
           offlineHelp: "Der lokale Dienst antwortet nicht. Starte die PR-Karte neu; diese Seite lädt dann von selbst.",
           done: "Meine erledigten PRs",
@@ -2587,45 +2600,32 @@
             ),
           ),
           el("p", { class: "meta", style: "margin-top: 12px" }, t("ring")),
-          wahl.frei
-            ? el(
+          el(
+            "section",
+            { class: "detail", style: farbe(s) },
+            el(
+              "div",
+              { class: "kopf" },
+              el("h2", {}, `${s.nr}  ${schritt(s)}`),
+              el("span", { class: "num" }, t("ofDone")(zahl(s.pakete, "done"), s.pakete.length)),
+              el("span", { class: "num" }, t("ofChecks")(ja(s.pruef), s.pruef.length)),
+            ),
+            el(
+              "div",
+              { class: "offenlage" },
+              el("ul", { class: "pakete" }, ...s.pakete.map(paket)),
+              el(
                 "section",
-                { class: "detail", style: "--f:var(--text)" },
+                {},
+                el("h3", {}, t("checks")),
                 el(
-                  "div",
-                  { class: "kopf" },
-                  el("h2", {}, t("freeHead")),
-                  el("span", { class: "num" }, String(freie.length)),
-                ),
-                el("p", { class: "meta", style: "margin-bottom: 16px" }, t("freeNote")),
-                el("ul", { class: "pakete" }, ...freie.map(paket)),
-              )
-            : el(
-                "section",
-                { class: "detail", style: farbe(s) },
-                el(
-                  "div",
-                  { class: "kopf" },
-                  el("h2", {}, `${s.nr}  ${schritt(s)}`),
-                  el("span", { class: "num" }, t("ofDone")(zahl(s.pakete, "done"), s.pakete.length)),
-                  el("span", { class: "num" }, t("ofChecks")(ja(s.pruef), s.pruef.length)),
-                ),
-                el(
-                  "div",
-                  { class: "offenlage" },
-                  el("ul", { class: "pakete" }, ...s.pakete.map(paket)),
-                  el(
-                    "section",
-                    {},
-                    el("h3", {}, t("checks")),
-                    el(
-                      "ul",
-                      { class: "pruef", style: "margin-top: 8px" },
-                      ...s.pruef.map((c) => haken(c.ok ? " ja" : "", t(c.ok ? "sdone" : "sopen"), c.t)),
-                    ),
-                  ),
+                  "ul",
+                  { class: "pruef", style: "margin-top: 8px" },
+                  ...s.pruef.map((c) => haken(c.ok ? " ja" : "", t(c.ok ? "sdone" : "sopen"), c.t)),
                 ),
               ),
+            ),
+          ),
           r.fehler?.length ? fehlerliste(r) : null,
           el("h2", { class: "abschnitt" }, t("after")),
           weg(r),
@@ -2713,9 +2713,11 @@
         );
 
       // Fixes wie in Craft Status: PRs, die das Issue schließen oder im Titel nennen
-      const nenntNummer = (p, i) => new RegExp(`#${i.n}(?!\\d)`).test(p.t);
       const loesungen = (i) =>
-        d.prs.filter((p) => p.r === i.r && craftZu(p) && (p.i.some((x) => id(x) === id(i)) || nenntNummer(p, i)));
+        d.prs.filter(
+          (p) =>
+            p.r === i.r && craftZu(p) && (p.i.some((x) => id(x) === id(i)) || new RegExp(`#${i.n}(?!\\d)`).test(p.t)),
+        );
       function etappe(i, prs) {
         if (prs.some((p) => ["landable", "reviewable"].includes(craftZu(p).k))) return ["ready", "done"];
         return prs.length ? ["progress", "doing"] : i.info ? ["info", "idle"] : ["nofix", "changes"];
@@ -2883,19 +2885,8 @@
           .filter((f) => f.s === "open" && !schon.has(id(fehlerRef(f.n))) && trifft(f.n, f.t))
           .sort(nachGrad);
         for (const f of sc?.fehler || []) schon.add(id(fehlerRef(f.n)));
-        const vergeben = new Set(d.issues.filter((i) => i.as.length).map(id));
-        // Anders als loesungen(): auch PRs ohne Craft-Stand und aus anderen Repos zählen
-        const inArbeit = new Set(d.prs.flatMap((p) => p.i.map(id)));
         const craft = d.craft?.issues[z.projekt];
-        const issues = (craft?.liste || []).filter(
-          (i) =>
-            !i.info &&
-            !vergeben.has(id(i)) &&
-            !inArbeit.has(id(i)) &&
-            !d.prs.some((p) => p.r === i.r && nenntNummer(p, i)) &&
-            passt(i) &&
-            neu(id(i)),
-        );
+        const issues = (craft?.liste || []).filter((i) => i.frei && passt(i) && neu(id(i)));
         const reviews = d.prs
           .filter((p) => !mein(p) && craftZu(p)?.k === "reviewable" && passt(p))
           .sort((a, b) => b.u.localeCompare(a.u));
@@ -3093,6 +3084,9 @@
         const punkte = offenePunkte();
         const todo = punkte.filter((p) => p.todo);
         const weg = d.punkte.filter(abgehakt);
+        const knapp = Object.entries(d.mengen || {})
+          .filter(([, [da, alle]]) => da < alle)
+          .map(([k, [da, alle]]) => t("amounts")[k](da, alle));
         return el(
           "div",
           {},
@@ -3114,6 +3108,7 @@
                 t("markSeen"),
               ),
           ),
+          knapp.length ? el("p", { class: "meta hinweis" }, t("limited")(knapp.join(", "))) : null,
           el(
             "div",
             { class: "zwei" },

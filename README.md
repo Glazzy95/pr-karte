@@ -43,7 +43,7 @@ The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, 
 - GitHub allows 5000 points per hour, shared by everything that uses your login. Craft Status costs about one point for every two open PRs, so projects with many PRs refresh less often. The tool pauses the large refresh when fewer than 1500 points are left.
 - "Approved" counts only reviews by people with write access.
 - Your choice and the data stay in the folder `daten`, the log in `pr-karte.log`. Neither goes into Git.
-- Load everything again: `python pr-karte.py --neu`. Tests: `python -m unittest test_pr_karte`.
+- Load everything again: close the PR-Karte window, then run `python pr-karte.py --neu`. Tests: `python -m unittest test_pr_karte`.
 
 ## License and credits
 
@@ -54,6 +54,7 @@ The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, 
 
 ## Versions
 
+- 2.2.1 (2026-12-26): reads the newest 40 review threads of a PR instead of the oldest, "For me" loads again for people with very many PRs and says when it cannot check everything, keeps the SoundCraft roadmap fresh when the plan site is down.
 - 2.2.0 (2026-12-25): open PRs of others that change the same files as yours, tab "Free to take", tab "Merged" with the last 14 days, "Links" with everyone's PRs that close an issue.
 - 2.1.0 (2026-12-25): SoundCraft bug list with live state, copy as text for the issue.
 - 2.0.0 (2026-12-24): choose your projects, works with any GitHub login, roadmaps of more Craft apps, tick items off, PRs of others you take part in, free work items, whose turn it is.
@@ -90,6 +91,7 @@ Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum B
 - GitHub erlaubt 5000 Punkte je Stunde, gemeinsam für alles, was deine Anmeldung nutzt. Craft Status kostet etwa einen Punkt je zwei offene PRs, darum kommen Projekte mit vielen PRs seltener dran. Unter 1500 Punkten Rest pausiert das große Aktualisieren.
 - „Freigegeben“ zählt nur Reviews von Leuten mit Schreibrecht.
 - Deine Auswahl und die Daten bleiben im Ordner `daten`, das Log in `pr-karte.log`. Beides kommt nicht in Git.
-- Alles neu laden: `python pr-karte.py --neu`. Tests: `python -m unittest test_pr_karte`.
+- Alles neu laden: das Fenster „PR-Karte“ schließen, dann `python pr-karte.py --neu` starten. Tests: `python -m unittest test_pr_karte`.
 - Lizenz: MIT. Quellen und Versionen stehen oben auf Englisch.
+- Version 2.2.1 (2026-12-26): liest die neuesten 40 Gespräche je PR statt der ältesten, lädt „Für mich“ auch bei sehr vielen PRs, sagt, wenn nicht alles geprüft ist, und hält die SoundCraft-Roadmap aktuell, wenn die Plan-Seite ausfällt.
 - Version 2.2.0 (2026-12-25): PRs anderer mit gleichen Dateien, Reiter „Frei“ und „Gemergt“, „Verbindungen“ mit den PRs aller, die ein Issue schließen.
