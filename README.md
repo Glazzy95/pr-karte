@@ -55,7 +55,7 @@ Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum B
 ## Lizenz und Quellen / License and credits
 
 - PR-Karte: MIT, see [LICENSE](LICENSE).
-- Craft Status: rules in `craft_status.py` ported from [craft-repo-status-app](https://github.com/storytold/craft-repo-status-app) (MIT according to its Cargo.toml). Left out: quality score, downloads, Claude summaries.
+- Craft Status: rules in `craft_status.py` ported from [craft-repo-status-app](https://github.com/storytold/craft-repo-status-app) (MIT according to its Cargo.toml, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). Left out: quality score, downloads, Claude summaries.
 - SoundCraft Phase 1: [soundcraft-hub.vercel.app/plan](https://soundcraft-hub.vercel.app/plan) and soundcraft#2497.
 - Interface pass: "unslop" by Damir Sokolovsky (CC BY 4.0).
 
