@@ -39,7 +39,8 @@ kurz:object(expression:"HEAD:ROADMAP.md"){...on Blob{text}}}}"#;
 
 /// HTML- oder Markdown-Schnipsel zu reinem Text.
 fn klartext(s: &str) -> String {
-    let s = re!("<[^>]+>").replace_all(s, "");
+    // Nur echte Tags: „< 10 ms, … >“ ist Text und bleibt
+    let s = re!(r"<!--.*?-->|</?[A-Za-z][^>]*>").replace_all(s, "");
     let s = re!(r"\[([^\]]+)\]\([^)]*\)").replace_all(&s, "$1");
     let s = entschluessle(&s).replace("**", "").replace('`', "");
     s.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -114,9 +115,14 @@ fn lies_hub_seite(seite: &str) -> Vec<Value> {
 }
 
 fn lade_hub(karte: &Karte, schritt: &str) -> R<Vec<Value>> {
-    let pakete = lies_hub_seite(&(karte.webseite)(&format!("{HUB}/plan/{schritt}"))?);
+    let seite = (karte.webseite)(&format!("{HUB}/plan/{schritt}"))?;
+    let pakete = lies_hub_seite(&seite);
     if pakete.is_empty() {
         return Err(format!("keine Pakete auf /plan/{schritt}").into());
+    }
+    // Ein geändertes Markup ließe Pakete still weg und überschriebe den Stand von früher
+    if pakete.len() != re!(r#"<li[^>]*><span class="code">"#).find_iter(&seite).count() {
+        return Err(format!("Pakete auf /plan/{schritt} nicht alle lesbar").into());
     }
     Ok(pakete)
 }
@@ -188,15 +194,23 @@ fn bewerte_paket(p: &Value, refs: &Map<String, Value>, prs: &[Value], ich: &str)
         }
     }
     let issue_offen = issues.iter().any(|(_, e)| e["s"] == "OPEN");
+    // Ein Verweis, den GitHub nicht findet, ist unbekannte Arbeit: dann nie „erledigt“
+    let unbekannt = liste(&p["refs"])
+        .iter()
+        .filter_map(|r| r.as_str())
+        .any(|r| !refs.contains_key(r));
     let hand = p["hand"] == true;
-    let stand =
-        if offene_prs.is_empty() && !issue_offen && bekannt.iter().any(|(_, e)| e["gut"] == true) {
-            "done"
-        } else if !offene_prs.is_empty() || !gemergt.is_empty() || (hand && bekannt.is_empty()) {
-            "doing"
-        } else {
-            "open"
-        };
+    let stand = if offene_prs.is_empty()
+        && !issue_offen
+        && !unbekannt
+        && bekannt.iter().any(|(_, e)| e["gut"] == true)
+    {
+        "done"
+    } else if !offene_prs.is_empty() || !gemergt.is_empty() || (hand && bekannt.is_empty()) {
+        "doing"
+    } else {
+        "open"
+    };
     let mut links = bekannt;
     // Offenes zuerst, Issues vor PRs: das erste Issue ist das Ziel des Titels
     links.sort_by_key(|(_, e)| (e["pr"] == true, e["s"] != "OPEN"));
@@ -311,7 +325,12 @@ fn tabelle(text: &str, kopf: &str) -> Vec<Vec<String>> {
 /// Die gemeinsamen Tabellen der Craft-Roadmaps: „Headline numbers“ und „By dimension“.
 fn lies_kennzahlen(text: &str) -> Option<Value> {
     let prozent = |s: &str| -> Option<f64> {
-        let wert: f64 = re!(r"(\d+(?:\.\d+)?) ?%").captures(s)?[1].parse().ok()?;
+        let c = re!(r"(\d+(?:\.\d+)?)( ?[–-] ?\d+(?:\.\d+)?)? ?%").captures(s)?;
+        // Ein Bereich wie „40–50 %“ ist kein Einzelwert
+        if c.get(2).is_some() {
+            return None;
+        }
+        let wert: f64 = c[1].parse().ok()?;
         Some(wert.min(100.0))
     };
     let kurz = |s: &str, n: usize| s.chars().take(n).collect::<String>();
@@ -419,10 +438,11 @@ fn lies_fehlerliste(text: &str) -> Vec<Zeile> {
 /// Wer zuletzt schrieb, dass er den Fehler übernimmt, und es nicht zurücknahm. Ein Hinweis, kein Beweis.
 fn meldet_sich(kommentare: &[&Value]) -> Option<Value> {
     let nimmt = re!(
-        r"(?i)\bI(?:'ll| will|'d like to|'m| am) (?:take|taking|work|working|pick|picking|do this)\b|(?:^|[.!\n] ?)(?:taking|working on|picking up|claiming) (?:this|it|the)\b"
+        r"(?i)\bI(?:'ll| will|'d like to|'m| am) (?:(?:take|taking|work|working|pick|picking) (?:this|it|the|on|up)|do this)\b|(?:^|[.!\n] ?)(?:taking|working on|picking up|claiming) (?:this|it|the)\b"
     );
-    let gibt_ab =
-        re!(r"(?i)withdraw|letting (?:this|it)\b.{0,12}\bgo\b|no longer working|not working on");
+    let gibt_ab = re!(
+        r"(?i)\bwithdraw(?:ing)? my (?:claim|take)\b|letting (?:this|it)\b.{0,12}\bgo\b|no longer working|\bnot working on (?:this|it)\b"
+    );
     let mut offen = Map::new();
     for k in kommentare
         .iter()
@@ -471,7 +491,12 @@ fn bewerte_fehler(f: &Zeile, i: &Value, prs: &BTreeMap<i64, &Value>) -> R<Value>
     };
     let prs: Vec<Value> = offene
         .iter()
-        .map(|(n, p)| json!({"n": n, "a": p["author"]["login"], "entwurf": p["isDraft"]}))
+        .map(|(n, p)| {
+            json!({
+                "n": n, "r": p["repository"]["name"],
+                "a": p["author"]["login"], "entwurf": p["isDraft"],
+            })
+        })
         .collect();
     Ok(json!({
         "n": f.n, "grad": f.grad, "text": f.text,
@@ -494,13 +519,14 @@ fn lade_fehler(karte: &Karte, text: &str) -> R<Vec<Value>> {
     if zeilen.is_empty() {
         return Ok(vec![]);
     }
-    let pr = "number state isDraft author{login}";
+    let pr = "number state isDraft author{login} repository{name}";
     let mut felder = String::new();
     for f in &zeilen {
+        // 100 statt 30: eine Übernahme steht oft weiter oben als die letzten Kommentare
         felder += &format!(
             "i{n}:issue(number:{n}){{title state assignees(first:3){{nodes{{login}}}}\
              closedByPullRequestsReferences(first:5){{nodes{{{pr}}}}}\
-             comments(last:30){{nodes{{createdAt body author{{login __typename}}}}}}}}",
+             comments(last:100){{nodes{{createdAt body author{{login __typename}}}}}}}}",
             n = f.n
         );
     }
@@ -608,7 +634,12 @@ pub fn lade(
         .unwrap_or_default()
         .replace('\r', "");
     if repo == "loopcraft" {
-        return Ok(lies_meilensteine(&datei));
+        let meilensteine = lies_meilensteine(&datei);
+        // Ohne Zeilen bliebe der Reiter leer; so meldet die Seite den Ausfall
+        if liste(&meilensteine["schritte"]).is_empty() {
+            return Err("ROADMAP.md ohne Meilensteine".into());
+        }
+        return Ok(meilensteine);
     }
     Ok(lies_kennzahlen(&datei).unwrap_or(Value::Null))
 }
@@ -695,6 +726,12 @@ mod tests {
         let mut vergeben = auf.clone();
         vergeben["vergeben"] = json!(true);
         assert_eq!(stand(&[(i, &vergeben)], &[], false)["frei"], false);
+
+        // soundcraft#99 kennt GitHub nicht: die Arbeit ist unbekannt, also nicht erledigt
+        let mut bekannt = Map::new();
+        bekannt.insert("soundcraft#9".into(), zu.clone());
+        let luecke = json!({"refs": ["soundcraft#9", "soundcraft#99"], "hand": false});
+        assert_eq!(bewerte_paket(&luecke, &bekannt, &[], "ich")["s"], "open");
     }
 
     #[test]
@@ -714,7 +751,10 @@ mod tests {
             let von = json!({"login": wer, "__typename": art});
             json!({"author": von, "body": text, "createdAt": "2026-12-22"})
         };
-        let zu = |n: i64, state: &str| json!({"number": n, "state": state, "isDraft": false, "author": {"login": "x"}});
+        let zu = |n: i64, state: &str| {
+            json!({"number": n, "state": state, "isDraft": false, "author": {"login": "x"},
+                "repository": {"name": "soundcraft"}})
+        };
         let stand = |f: &Zeile, kommentare: Value, felder: Value, pr: Option<&Value>| {
             let mut i = json!({
                 "title": "T", "state": "OPEN", "assignees": {"nodes": []},
@@ -745,6 +785,20 @@ mod tests {
             stand(frei, json!([zitat, bot]), nichts(), None)["s"],
             "open"
         );
+        // „withdrawal“ ist kein Rückzug; „take a look“ ist keine Übernahme
+        let weg = k(
+            "anna",
+            "I'll take this one, the withdrawal path crash is the tricky part",
+            "User",
+        );
+        assert_eq!(stand(frei, json!([weg]), nichts(), None)["s"], "claimed");
+        let blick = k("ben", "I'll take a look at the logs first", "User");
+        assert_eq!(stand(frei, json!([blick]), nichts(), None)["s"], "open");
+        let windows = k("anna", "This is not working on Windows", "User");
+        assert_eq!(
+            stand(frei, json!([nimmt, windows]), nichts(), None)["s"],
+            "claimed"
+        );
         let vergeben = json!({"assignees": {"nodes": [{"login": "cleo"}]}});
         assert_eq!(stand(frei, json!([]), vergeben, None)["wer"]["a"], "cleo");
         let dazu = json!({"closedByPullRequestsReferences": {"nodes": [zu(9, "OPEN")]}});
@@ -754,7 +808,19 @@ mod tests {
             "open"
         );
         let x = stand(frei, json!([]), nichts(), Some(&zu(2915, "OPEN")));
-        assert_eq!(x["prs"], json!([{"n": 2915, "a": "x", "entwurf": false}]));
+        assert_eq!(
+            x["prs"],
+            json!([{"n": 2915, "r": "soundcraft", "a": "x", "entwurf": false}])
+        );
+        // Ein Verweis aus einem anderen Repo behält dessen Namen
+        let fremd = json!({"closedByPullRequestsReferences": {"nodes": [
+            {"number": 7, "state": "OPEN", "isDraft": false, "author": {"login": "x"},
+                "repository": {"name": "loopcraft"}}
+        ]}});
+        assert_eq!(
+            stand(frei, json!([]), fremd, None)["prs"],
+            json!([{"n": 7, "r": "loopcraft", "a": "x", "entwurf": false}])
+        );
         let x = stand(behoben, json!([]), nichts(), None);
         assert_eq!((&x["s"], &x["t"]), (&json!("fixed"), &json!("T")));
         assert_eq!(
@@ -788,6 +854,8 @@ mod tests {
         let m = lies_meilensteine("| M0 | A | Done |\n| M1 | B | Mostly done: [x](y) |");
         let s: Vec<&Value> = liste(&m["schritte"]).iter().map(|x| &x["s"]).collect();
         assert_eq!(s, ["done", "doing"]);
+        let m = lies_meilensteine("| M4 | Latency < 10 ms, throughput > 1 GB/s | Doing |");
+        assert_eq!(m["schritte"][0]["t"], "Latency < 10 ms, throughput > 1 GB/s");
     }
 
     #[test]
@@ -813,6 +881,11 @@ mod tests {
             (&json!(45.0), &json!({"beta": "1,100–1,800"}))
         );
         assert_eq!(z["bereiche"], json!([{"t": "UI", "p": 70.0, "h": "32–54"}]));
+        // Ein Bereich ist kein Wert: der Balken bleibt aus, statt die obere Grenze zu zeigen
+        let bereich = "## Headline numbers (2026)\n| | Value | Kind |\n|---|---|---|\n\
+            | **Feature breadth** | **≈ 67%** | x |\n\
+            | **Ready for real work** | **~40–50%** | x |\n";
+        assert!(lies_kennzahlen(bereich).unwrap()["bereit"].is_null());
         assert!(lies_kennzahlen("# Nothing here").is_none());
     }
 
@@ -838,5 +911,16 @@ mod tests {
         assert!(lade_soundcraft(&karte, &[], &Mutex::default()).is_err());
         assert_eq!(liste(&frisch["schritte"]).len(), 8);
         assert_eq!(frisch["schritte"][7]["pakete"][0]["nr"], "1.1");
+
+        // Ein Eintrag hat anderes Markup: der Plan bleibt beim Stand von vorher
+        let teilweise = r#"<li class="x"><span class="code">1.2</span><a class="title" href="/y">U</a></li><li><span class="code">1.3</span><a class="title" href="/z">V</a></li>"#;
+        karte.webseite = Box::new(move |_| Ok(teilweise.into()));
+        assert_eq!(lade_soundcraft(&karte, &[], &plan).unwrap(), frisch);
+    }
+
+    #[test]
+    fn loopcraft_ohne_zeilen() {
+        let karte = Karte::probe(|_, _| Ok(json!({"repository": {"kurz": {"text": ""}}})));
+        assert!(lade(&karte, "loopcraft", &[], &Mutex::default()).is_err());
     }
 }

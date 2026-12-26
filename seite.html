@@ -2434,7 +2434,7 @@
                 .join(", "),
               ...f.prs.flatMap((p, i) => [
                 i ? ", " : ": ",
-                link(fehlerRef(p.n), "pull", { class: "verweis" }, `#${p.n}`),
+                link({ r: p.r, n: p.n }, "pull", { class: "verweis" }, `#${p.n}`),
                 `${p.a ? ` ${t("by")} ${p.a}` : ""}${p.entwurf ? ` (${klein(t("draft"))})` : ""}`,
               ]),
             ),
