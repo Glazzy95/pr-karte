@@ -3,7 +3,7 @@
 ## craft-repo-status-app
 
 - Source: https://github.com/storytold/craft-repo-status-app
-- Used in: `craft_status.py`. Rules from `assess.rs`, `coderabbit.rs` and `urgency.rs` were ported from Rust to Python and changed.
+- Used in: `src/craft_status.rs`. Rules from `assess.rs`, `coderabbit.rs` and `urgency.rs` were adapted and changed.
 - License: MIT, as declared in the project's `Cargo.toml` (checked 2026-12-25). The project had no separate LICENSE file and no copyright line at that time, so the holder below is named in general terms. It will be corrected if the authors give a different line.
 
 MIT License

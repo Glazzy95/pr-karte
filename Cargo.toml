@@ -1,0 +1,21 @@
+[package]
+name = "pr-karte"
+version = "3.0.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Local page with the open pull requests, roadmaps and your to-dos of the open-source Craft apps"
+repository = "https://github.com/Glazzy95/pr-karte"
+license = "MIT"
+publish = false
+exclude = ["bilder"]
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+regex = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+tiny_http = "0.12"
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1

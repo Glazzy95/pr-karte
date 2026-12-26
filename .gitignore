@@ -1,3 +1,4 @@
 daten/
 *.log*
+target/
 __pycache__/

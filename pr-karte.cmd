@@ -1,9 +1,15 @@
 @echo off
-rem Startet die PR-Karte in einem minimierten Fenster; Fenster schliessen beendet sie.
-python -c "import sys; sys.exit(sys.version_info < (3, 12))"
+rem Version 3.0.0. Baut die PR-Karte bei Bedarf und startet sie in einem minimierten Fenster; Fenster schliessen beendet sie.
+cd /d "%~dp0"
+cargo --version >nul 2>&1
 if errorlevel 1 (
-  echo PR-Karte braucht Python 3.12 oder neuer / needs Python 3.12 or newer: https://www.python.org/downloads/
+  echo PR-Karte braucht Rust / needs Rust: https://rustup.rs
   pause
   exit /b 1
 )
-start "PR-Karte" /min python "%~dp0pr-karte.py"
+cargo build --release --locked
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+start "PR-Karte" /min cargo run --release --locked --quiet -- --ordner "%~dp0." %*

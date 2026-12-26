@@ -20,12 +20,15 @@ Click a picture to enlarge it. The page also has a light theme and a German vers
 
 ## Start
 
-1. Install [Python](https://www.python.org/downloads/) 3.12 or newer and the [GitHub CLI](https://cli.github.com).
+1. Install [Rust](https://rustup.rs) 1.88 or newer and the [GitHub CLI](https://cli.github.com).
 2. Sign in once: `gh auth login`
-3. Windows: double-click `pr-karte.cmd`. macOS and Linux: `python3 pr-karte.py` (not tested yet).
-4. Tick your Craft projects on the page. You can change them any time with **Projects** at the top.
+3. Install PR-Karte: `cargo install --locked --git https://github.com/Glazzy95/pr-karte`
+4. Start it: `pr-karte`. Your browser opens the page.
+5. Tick your Craft projects on the page. You can change them any time with **Projects** at the top.
 
-The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, close the "PR-Karte" window. No other packages are needed.
+To update, stop PR-Karte and run the command from step 3 again. If you cloned this repository on Windows, you can double-click `pr-karte.cmd` instead of steps 3 and 4.
+
+The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, close its terminal window or press Ctrl+C. It also uses `curl`, which Windows, macOS and most Linux systems already have. Tested on Windows and Linux, not yet on macOS.
 
 ## What you see
 
@@ -42,18 +45,19 @@ The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, 
 - While the page is open, it checks your items every 2 minutes and loads changes every 30. The first load takes a few minutes for large projects.
 - GitHub allows 5000 points per hour, shared by everything that uses your login. Craft Status costs about one point for every two open PRs, so projects with many PRs refresh less often. The tool pauses the large refresh when fewer than 1500 points are left.
 - "Approved" counts only reviews by people with write access.
-- Your choice and the data stay in the folder `daten`, the log in `pr-karte.log`. Neither goes into Git.
-- Load everything again: close the PR-Karte window, then run `python pr-karte.py --neu`. Tests: `python -m unittest test_pr_karte`.
+- Your choice, the data and the log stay on your computer: in `%LOCALAPPDATA%\pr-karte` on Windows, `~/Library/Application Support/pr-karte` on macOS and `~/.local/share/pr-karte` on Linux. `--ordner PATH` picks another folder; `pr-karte.cmd` uses its own folder, as version 2 did.
+- Load everything again: stop PR-Karte, then run `pr-karte --neu` (or `pr-karte.cmd --neu`). All options: `pr-karte --help`. Tests: `cargo test`.
 
 ## License and credits
 
 - PR-Karte: MIT, see [LICENSE](LICENSE).
-- Craft Status: rules in `craft_status.py` ported from [craft-repo-status-app](https://github.com/storytold/craft-repo-status-app) (MIT according to its Cargo.toml, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). Left out: quality score, downloads, Claude summaries.
+- Craft Status: rules in `src/craft_status.rs` adapted from [craft-repo-status-app](https://github.com/storytold/craft-repo-status-app) (MIT according to its Cargo.toml, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). Left out: quality score, downloads, Claude summaries.
 - SoundCraft Phase 1: [soundcraft-hub.vercel.app/plan](https://soundcraft-hub.vercel.app/plan) and soundcraft#2497.
 - Interface pass: "unslop" by Damir Sokolovsky (CC BY 4.0).
 
 ## Versions
 
+- 3.0.0 (2026-12-26): rewritten in Rust, Python is no longer needed. Same page and same data as 2.2.1. Existing choices keep working with `pr-karte.cmd`.
 - 2.2.1 (2026-12-26): reads the newest 40 review threads of a PR instead of the oldest, "For me" loads again for people with very many PRs and says when it cannot check everything, keeps the SoundCraft roadmap fresh when the plan site is down.
 - 2.2.0 (2026-12-25): open PRs of others that change the same files as yours, tab "Free to take", tab "Merged" with the last 14 days, "Links" with everyone's PRs that close an issue.
 - 2.1.0 (2026-12-25): SoundCraft bug list with live state, copy as text for the issue.
@@ -68,12 +72,15 @@ Eine lokale Seite für alle, die an den quelloffenen Craft-Apps von ArtCraft mit
 
 ### Starten
 
-1. Installiere [Python](https://www.python.org/downloads/) ab 3.12 und die [GitHub CLI](https://cli.github.com).
+1. Installiere [Rust](https://rustup.rs) ab 1.88 und die [GitHub CLI](https://cli.github.com).
 2. Melde dich einmal an: `gh auth login`
-3. Windows: Doppelklick auf `pr-karte.cmd`. macOS und Linux: `python3 pr-karte.py` (noch nicht getestet).
-4. Hake auf der Seite deine Craft-Projekte an. Ändern kannst du sie jederzeit oben über **Projekte**.
+3. Installiere die PR-Karte: `cargo install --locked --git https://github.com/Glazzy95/pr-karte`
+4. Starte sie: `pr-karte`. Dein Browser öffnet die Seite.
+5. Hake auf der Seite deine Craft-Projekte an. Ändern kannst du sie jederzeit oben über **Projekte**.
 
-Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum Beenden das Fenster „PR-Karte“ schließen. Weitere Pakete sind nicht nötig.
+Zum Aktualisieren die PR-Karte beenden und den Befehl aus Schritt 3 noch einmal ausführen. Wer das Repository unter Windows geklont hat, kann statt Schritt 3 und 4 `pr-karte.cmd` doppelklicken.
+
+Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum Beenden das Terminalfenster schließen oder Strg+C drücken. Sie nutzt außerdem `curl`; Windows, macOS und die meisten Linux-Systeme bringen es mit. Getestet unter Windows und Linux, noch nicht unter macOS.
 
 ### Was du siehst
 
@@ -90,8 +97,9 @@ Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum B
 - Solange die Seite offen ist, prüft sie deine Punkte alle 2 Minuten und lädt Änderungen alle 30. Das erste Laden dauert bei großen Projekten einige Minuten.
 - GitHub erlaubt 5000 Punkte je Stunde, gemeinsam für alles, was deine Anmeldung nutzt. Craft Status kostet etwa einen Punkt je zwei offene PRs, darum kommen Projekte mit vielen PRs seltener dran. Unter 1500 Punkten Rest pausiert das große Aktualisieren.
 - „Freigegeben“ zählt nur Reviews von Leuten mit Schreibrecht.
-- Deine Auswahl und die Daten bleiben im Ordner `daten`, das Log in `pr-karte.log`. Beides kommt nicht in Git.
-- Alles neu laden: das Fenster „PR-Karte“ schließen, dann `python pr-karte.py --neu` starten. Tests: `python -m unittest test_pr_karte`.
+- Deine Auswahl, die Daten und das Log bleiben auf deinem Rechner: unter Windows in `%LOCALAPPDATA%\pr-karte`, unter macOS in `~/Library/Application Support/pr-karte`, unter Linux in `~/.local/share/pr-karte`. `--ordner PFAD` wählt einen anderen Ordner; `pr-karte.cmd` nimmt seinen eigenen, wie Version 2.
+- Alles neu laden: die PR-Karte beenden, dann `pr-karte --neu` (oder `pr-karte.cmd --neu`) starten. Alle Optionen: `pr-karte --help`. Tests: `cargo test`.
 - Lizenz: MIT. Quellen und Versionen stehen oben auf Englisch.
+- Version 3.0.0 (2026-12-26): neu in Rust geschrieben, Python ist nicht mehr nötig. Seite und Daten sind wie in 2.2.1. Mit `pr-karte.cmd` gilt deine bisherige Auswahl weiter.
 - Version 2.2.1 (2026-12-26): liest die neuesten 40 Gespräche je PR statt der ältesten, lädt „Für mich“ auch bei sehr vielen PRs, sagt, wenn nicht alles geprüft ist, und hält die SoundCraft-Roadmap aktuell, wenn die Plan-Seite ausfällt.
 - Version 2.2.0 (2026-12-25): PRs anderer mit gleichen Dateien, Reiter „Frei“ und „Gemergt“, „Verbindungen“ mit den PRs aller, die ein Issue schließen.
