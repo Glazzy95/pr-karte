@@ -78,6 +78,13 @@ fn prozentzahl(muster: &Regex, text: &str) -> Option<i64> {
     muster.captures(text)?[1].parse().ok()
 }
 
+/// GraphQL-`Int` hat 32 Bit; eine größere Nummer macht die ganze Abfrage ungültig.
+fn gueltige_nummer(n: &str) -> Option<i64> {
+    n.parse::<i64>()
+        .ok()
+        .filter(|n| (1..=i64::from(i32::MAX)).contains(n))
+}
+
 /// Arbeitspakete einer Schritt-Seite des Hubs.
 fn lies_hub_seite(seite: &str) -> Vec<Value> {
     let seite = seite.replace("<!-- -->", "");
@@ -98,7 +105,10 @@ fn lies_hub_seite(seite: &str) -> Vec<Value> {
                 re!(r"github\.com/([\w-]+)/([\w.-]+)/(?:issues|pull)/(\d+)")
                     .captures_iter(rest)
                     .filter(|r| &r[1] == ORG)
-                    .map(|r| format!("{}#{}", &r[2], &r[3]))
+                    .filter_map(|r| {
+                        let n = gueltige_nummer(&r[3])?;
+                        Some(format!("{}#{n}", &r[2]))
+                    })
                     .collect();
             json!({
                 "nr": c[1],
@@ -391,7 +401,7 @@ fn lies_fehlerliste(text: &str) -> Vec<Zeile> {
         }
         let letzte = zellen[zellen.len() - 1];
         for c in re!(r"#(\d+)").captures_iter(zellen[0]) {
-            let Ok(n) = c[1].parse() else { continue };
+            let Some(n) = gueltige_nummer(&c[1]) else { continue };
             aus.push(Zeile {
                 n,
                 titel: if behoben {
@@ -408,7 +418,7 @@ fn lies_fehlerliste(text: &str) -> Vec<Zeile> {
                 behoben,
                 nennt: re!(r"(?:^|[^\w/])#(\d+)")
                     .captures_iter(letzte)
-                    .filter_map(|c| c[1].parse().ok())
+                    .filter_map(|c| gueltige_nummer(&c[1]))
                     .collect(),
             });
         }
@@ -637,6 +647,24 @@ mod tests {
         assert_eq!(
             (&p["refs"], &p["hand"]),
             (&json!(["soundcraft#2027"]), &json!(true))
+        );
+    }
+
+    #[test]
+    fn nummern_ausserhalb_der_grenze_fallen_weg() {
+        let gh = "https://github.com/storytold/soundcraft/issues/";
+        let seite = format!(
+            r##"<li><span class="code">1.4</span><a class="title" href="/plan/stability/s1-4">T</a><div class="dim"><a href="{gh}99999999999">a</a> <a href="{gh}0">b</a> <a href="{gh}2027">c</a></div></li>"##
+        );
+        let p = &lies_hub_seite(&seite)[0];
+        assert_eq!(p["refs"], json!(["soundcraft#2027"]));
+
+        let text = "| #817 | Control | wrong | offen seit #2915, #99999999999 |\n\
+            | #99999999999 | Alt | hoch | x |";
+        let zeilen = lies_fehlerliste(text);
+        assert_eq!(
+            (zeilen.len(), zeilen[0].n, &zeilen[0].nennt[..]),
+            (1, 817, &[2915][..])
         );
     }
 
