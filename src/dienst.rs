@@ -29,7 +29,14 @@ pub fn bediene(server: &Server, port: u16, karte: &Arc<Karte>) {
             let Antwort(code, text, art) = beantworte(&karte, &mut anfrage, port);
             let art = format!("Content-Type: {art}; charset=utf-8");
             let mut antwort = Response::from_string(text).with_status_code(code);
-            for zeile in [art.as_str(), "Cache-Control: no-store"] {
+            // Fremde Seiten sollen den Dienst weder einbetten noch Typen raten lassen
+            for zeile in [
+                art.as_str(),
+                "Cache-Control: no-store",
+                "X-Frame-Options: DENY",
+                "Content-Security-Policy: frame-ancestors 'none'",
+                "X-Content-Type-Options: nosniff",
+            ] {
                 if let Ok(kopf) = zeile.parse::<Header>() {
                     antwort.add_header(kopf);
                 }
@@ -59,8 +66,11 @@ fn beantworte(karte: &Karte, anfrage: &mut Request, port: u16) -> Antwort {
         (Method::Get, "/") => Antwort(200, SEITE.into(), "text/html"),
         (Method::Get, "/daten") => Antwort(200, daten(karte).to_string(), "application/json"),
         (Method::Get, "/status") => {
-            let uhr = karte.uhr();
-            karte.sperre(&karte.takt).seite = uhr;
+            // Nur die offene Seite hält die Abrufe am Laufen; fremde GETs sollen das nicht können.
+            if von_der_seite {
+                let uhr = karte.uhr();
+                karte.sperre(&karte.takt).seite = uhr;
+            }
             Antwort(200, karte.status_json().to_string(), "application/json")
         }
         (Method::Get, _) => Antwort(404, "not found".into(), "text/plain"),

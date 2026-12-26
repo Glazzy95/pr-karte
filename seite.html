@@ -3415,7 +3415,7 @@
       async function takt() {
         let naechster = 20000;
         try {
-          const s = await hole("/status");
+          const s = await hole("/status", { headers: { "X-PR-Karte": "1" } });
           const anders = laedt !== s.laeuft || hilfe !== s.hilfe;
           laedt = s.laeuft;
           hilfe = s.hilfe;
