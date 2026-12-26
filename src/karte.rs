@@ -479,24 +479,40 @@ impl Karte {
         self.speichere("einstellungen", &wahl.json())
     }
 
+    /// Für die Anzeige: bei einem Lesefehler protokollieren und mit Vorgaben weitermachen.
     pub fn lies_bestand(&self) -> Value {
-        let mut d = json!({
-            "prs": {}, "stand": {}, "voll": {}, "issues": [], "meine": [], "zeit": null,
-            "punkte": [], "vorschlag": [], "nachbarn": {}, "gemergt": [], "gemergt_stand": {},
-            "mengen": {}, "roadmap": {}, "plan": {},
-            "craft": {"prs": {}, "issues": {}, "zeit": {}},
-        });
+        self.lies_bestand_sicher().unwrap_or_else(|e| {
+            self.log("ERROR", &format!("{e}"));
+            vorgaben()
+        })
+    }
+
+    /// Wie `lies_bestand`, aber bei einem Lesefehler ein Abbruch, damit kein Speichern überschreibt.
+    pub fn lies_bestand_sicher(&self) -> R<Value> {
+        let mut d = vorgaben();
         let text = {
             let _schloss = self.sperre(&self.dateien);
             fs::read_to_string(self.ordner.join("daten/karte.json"))
         };
-        // Fehlt die Datei oder ist sie kaputt, lädt der nächste Abruf alles neu
-        if let Ok(Value::Object(alt)) = serde_json::from_str(&text.unwrap_or_default()) {
-            for (k, v) in alt.into_iter().filter(|(_, v)| !v.is_null()) {
-                d[k] = v;
+        let text = match text {
+            Ok(text) => text,
+            // Fehlt die Datei, startet der Bestand leer
+            Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(format!("daten/karte.json lesen: {e}").into()),
+        };
+        // Ist die Datei kaputt, lädt der nächste Abruf alles neu
+        if let Ok(Value::Object(alt)) = serde_json::from_str(&text) {
+            // Ein anderer Typ ließe spätere Zugriffe abstürzen, darum gilt dann der Vorgabewert
+            let passt = |a: &Value, b: &Value| {
+                a.is_null() || std::mem::discriminant(a) == std::mem::discriminant(b)
+            };
+            for (k, v) in alt {
+                if !v.is_null() && passt(&d[k.as_str()], &v) {
+                    d[k] = v;
+                }
             }
         }
-        d
+        Ok(d)
     }
 
     fn speichere(&self, name: &str, d: &Value) -> R<()> {
@@ -508,7 +524,8 @@ impl Karte {
     fn ersetze(&self, ordner: &Path, name: &str, text: &str) -> std::io::Result<()> {
         let _schloss = self.sperre(&self.dateien);
         fs::create_dir_all(ordner)?;
-        let tmp = ordner.join(format!("{name}.tmp"));
+        // Je Prozess ein eigener Name, damit ein zweiter Lauf nicht mitten im Schreiben umbenennt
+        let tmp = ordner.join(format!("{name}.{}.tmp", std::process::id()));
         fs::write(&tmp, text)?;
         let mut versuche = 0;
         loop {
@@ -561,7 +578,7 @@ impl Karte {
     }
 
     fn abruf(&self, voll: bool, start: i64) -> R<String> {
-        let mut d = self.lies_bestand();
+        let mut d = self.lies_bestand_sicher()?;
         let repos = self.lade_repos(&mut d)?;
         let Some(wahl) = self.lies_einstellungen() else {
             let eigene = self.suche(&format!("org:{ORG} is:pr author:{}", self.ich()))?;
@@ -850,7 +867,7 @@ impl Karte {
         }
         let neu = craft_status::lade_meine(self, &ich)?;
         self.sperre(&self.takt).rest = neu.rest;
-        let mut d = self.lies_bestand();
+        let mut d = self.lies_bestand_sicher()?;
         let prs = &d["craft"]["prs"];
         if d["punkte"] != neu.punkte
             || d["mengen"] != neu.mengen
@@ -909,6 +926,16 @@ impl Karte {
 }
 
 type Dateien = BTreeMap<String, BTreeSet<String>>;
+
+/// Der leere Bestand, so wie ihn die Seite erwartet.
+fn vorgaben() -> Value {
+    json!({
+        "prs": {}, "stand": {}, "voll": {}, "issues": [], "meine": [], "zeit": null,
+        "punkte": [], "vorschlag": [], "nachbarn": {}, "gemergt": [], "gemergt_stand": {},
+        "mengen": {}, "roadmap": {}, "plan": {},
+        "craft": {"prs": {}, "issues": {}, "zeit": {}},
+    })
+}
 
 /// Von einer Tabelle nur die Einträge behalten, deren Repo gewählt ist.
 fn behalte(tabelle: &mut Value, repos: &BTreeSet<&str>) {
@@ -1490,6 +1517,46 @@ mod tests {
             (&json!({}), &json!([]), &json!({}))
         );
         fs::write(karte.ordner.join("daten/karte.json"), "{kaputt").unwrap();
+        assert_eq!(karte.lies_bestand()["prs"], json!({}));
+    }
+
+    #[test]
+    fn falsch_getypter_bestand_faellt_auf_vorgaben() {
+        let karte = Karte::probe(|_, _| Ok(json!({})));
+        fs::create_dir_all(karte.ordner.join("daten")).unwrap();
+        let text = r#"{"craft": 1, "stand": [], "voll": "x", "prs": {"a#1": 1}, "zeit": "y"}"#;
+        fs::write(karte.ordner.join("daten/karte.json"), text).unwrap();
+        let mut d = karte.lies_bestand();
+        assert_eq!(
+            (&d["craft"], &d["stand"], &d["voll"]),
+            (&json!({"prs": {}, "issues": {}, "zeit": {}}), &json!({}), &json!({}))
+        );
+        assert_eq!((&d["prs"], &d["zeit"]), (&json!({"a#1": 1}), &json!("y")));
+        // Schreiben in die Tabellen darf nicht mehr abstürzen
+        d["craft"]["zeit"]["a#1"] = json!("x");
+        assert_eq!(d["craft"]["zeit"], json!({"a#1": "x"}));
+    }
+
+    #[test]
+    fn unlesbarer_bestand_wird_nicht_ueberschrieben() {
+        let karte = Karte::probe(|_, _| Ok(json!({})));
+        let datei = karte.ordner.join("daten/karte.json");
+        // Ein Verzeichnis lässt sich nicht als Datei lesen
+        fs::create_dir_all(&datei).unwrap();
+        assert!(karte.abruf(false, 0).is_err());
+        assert!(datei.is_dir());
+    }
+
+    #[test]
+    fn speichern_nutzt_keine_fremde_tmp_datei() {
+        let karte = Karte::probe(|_, _| Ok(json!({})));
+        let ordner = karte.ordner.join("daten");
+        fs::create_dir_all(&ordner).unwrap();
+        fs::write(ordner.join("karte.tmp"), "fremd").unwrap();
+        karte.speichere("karte", &json!({"prs": {}})).unwrap();
+        assert_eq!(fs::read_to_string(ordner.join("karte.tmp")).unwrap(), "fremd");
+        let eigene = format!("karte.{}.tmp", std::process::id());
+        assert!(!ordner.join(eigene).exists());
         assert_eq!(karte.lies_bestand()["prs"], json!({}));
     }
 
