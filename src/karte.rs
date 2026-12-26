@@ -1122,7 +1122,7 @@ fn merke(gruende: &mut Value, grund: &str) {
     }
 }
 
-/// Issues mit Zuständigem, offenem PR oder einem PR im selben Repo, der ihre Nummer im Titel nennt.
+/// Issues mit Zuständigem, offenem PR oder PR im selben Repo, der ihre Nummer im Titel schließt.
 fn belegte_issues(issues: &Value, prs: &Value) -> BTreeSet<String> {
     let vergeben = |i: &&Value| !liste(&i["as"]).is_empty();
     let mut belegt: BTreeSet<String> = liste(issues)
@@ -1133,8 +1133,14 @@ fn belegte_issues(issues: &Value, prs: &Value) -> BTreeSet<String> {
     for p in prs.as_object().into_iter().flat_map(Map::values) {
         belegt.extend(liste(&p["i"]).iter().map(schluessel));
         let repo = p["r"].as_str().unwrap_or_default();
-        for m in re!(r"#(\d+)").captures_iter(p["t"].as_str().unwrap_or_default()) {
-            belegt.insert(format!("{repo}#{}", &m[1]));
+        let titel = p["t"].as_str().unwrap_or_default();
+        // Nur ein Schließ-Wort vor der Nummer zählt: „cleanup #1“ nicht, „Port b#1“ nicht
+        for s in re!(r"(?i)\b(?:clos|fix|resolv)e?[sd]?:?\s*\(?#\d+(?:[\s,()]+#\d+)*")
+            .find_iter(titel)
+        {
+            for m in re!(r"#(\d+)").captures_iter(s.as_str()) {
+                belegt.insert(format!("{repo}#{}", &m[1]));
+            }
         }
     }
     belegt
@@ -1886,5 +1892,12 @@ mod tests {
             .map(|i| &i["n"])
             .collect();
         assert_eq!(frei, [1, 30]);
+        // Nur Schließ-Wörter zählen: „cleanup #1 #2“ und „Port b#4“ beanspruchen nichts
+        let prs = json!({
+            "a#9": {"r": "a", "t": "cleanup #1 #2 Port b#4 fix", "i": []},
+            "a#10": {"r": "a", "t": "Fixes #5, #6 and b#7", "i": []},
+        });
+        let belegt = belegte_issues(&json!([]), &prs);
+        assert_eq!(belegt.into_iter().collect::<Vec<_>>(), ["a#5", "a#6"]);
     }
 }

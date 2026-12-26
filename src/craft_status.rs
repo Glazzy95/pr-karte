@@ -337,7 +337,8 @@ fn dringlichkeit(i: &Value, jetzt: i64, tag: Option<&str>) -> R<Option<Value>> {
     let echo = 3 * zahl(&i["reactions"], "totalCount")? + 2 * zahl(&i["comments"], "totalCount")?;
     punkte += (10.0 * (echo as f64).ln_1p()).min(40.0);
     if let Some(m) = re!(r"^[vV]*(\d+)[.-](\d+)(?:[.-]|$)").captures(tag.unwrap_or_default()) {
-        let version = format!(r"(?:^|\D){}\.{}0?(?:\D|$)", &m[1], &m[2]);
+        // Die Nebenversion muss ganz passen: 1.1 ist nicht 1.10
+        let version = format!(r"(?:^|\D){}\.{}(?:\.0+)?(?:\D|$)", &m[1], &m[2]);
         punkte += wenn(Regex::new(&version).is_ok_and(|r| r.is_match(&titel)), 10.0);
     }
     let stunden = (jetzt - zeit::sekunden(text(i, "createdAt")?)?) as f64 / 3600.0;
@@ -505,6 +506,15 @@ fn handlung(
     })))
 }
 
+/// Wo ich dran bin, zuerst; darin das Neueste oben, ohne neue Aktivität vor dem Datierten.
+fn ordnen(punkte: &mut [Value]) {
+    // Ohne `u` heißt nicht „alt“: dort wartet trotzdem etwas auf mich, etwa ein roter Check
+    punkte.sort_by(|a, b| {
+        (b["u"] == "", b["u"].as_str()).cmp(&(a["u"] == "", a["u"].as_str()))
+    });
+    punkte.sort_by_key(|p| p["todo"] != true);
+}
+
 /// Stand der eigenen PRs, offene Punkte und der Rest des GitHub-Kontingents.
 pub struct Meine {
     pub prs: Map<String, Value>,
@@ -590,9 +600,7 @@ comments(last:30){{nodes{{{KOMMENTAR}}}}}}}"
     for n in knoten(issues, "treffer")? {
         punkte.extend(handlung(n, ich, Art::Issue, None, false)?);
     }
-    // Wo ich dran bin, zuerst; darin das Neueste oben
-    punkte.sort_by(|a, b| b["u"].as_str().cmp(&a["u"].as_str()));
-    punkte.sort_by_key(|p| p["todo"] != true);
+    ordnen(&mut punkte);
 
     let mut mengen = Map::new();
     let mut rest = i64::MAX;
@@ -871,6 +879,14 @@ mod tests {
         assert!(punkt(Eigen, json!({"reviews": [k("a", "2", "")]})).is_none());
         let p = punkt(Eigen, json!({"stand": [["ci", 1], ["talks", 2]]})).unwrap();
         assert_eq!(p["w"], json!([["ci", 1]]));
+
+        // Roter Check ohne neue Aktivität bleibt vor dem Gespräch mit Datum
+        let mut punkte = vec![
+            gespraeche(Eigen, json!([faden(k("a", "3", "Hi"), false, json!([]))])).unwrap(),
+            punkt(Eigen, json!({"stand": [["ci", 1]]})).unwrap(),
+        ];
+        ordnen(&mut punkte);
+        assert_eq!(punkte[0]["w"], json!([["ci", 1]]));
     }
 
     #[test]
@@ -921,6 +937,9 @@ mod tests {
         let version = |titel: &str| wert(titel, &[], Some("v0.5.0"), json!({})).unwrap();
         assert_eq!(version("Typo in 0.5.0")["p"], 10);
         assert_eq!(version("Typo in 0.51")["p"], 0);
+        let minor = |titel: &str| wert(titel, &[], Some("v1.1.0"), json!({})).unwrap();
+        assert_eq!(minor("Typo in 1.1.0")["p"], 10);
+        assert_eq!(minor("Typo in 1.10.2")["p"], 0);
         let gestern = "2026-12-23T12:00:00Z";
         let neu = json!({"authorAssociation": "NONE", "createdAt": gestern, "updatedAt": gestern});
         assert_eq!(wert("Typo", &[], None, neu).unwrap()["p"], 18);
