@@ -1,13 +1,11 @@
 #![forbid(unsafe_code)]
-//! pr-karte: lokale Seite mit den offenen PRs, Roadmaps und eigenen Punkten der Craft-Apps.
-//! Liest nur: GitHub über das angemeldete `gh`, den SoundCraft-Plan über `curl`.
 
+mod app;
+mod clock;
 mod craft_status;
-mod dienst;
-mod karte;
-mod quelle;
 mod roadmap;
-mod zeit;
+mod source;
+mod web;
 
 use std::env;
 use std::io::{ErrorKind, Read, Write};
@@ -21,146 +19,145 @@ use std::time::Duration;
 use clap::Parser;
 use tiny_http::Server;
 
-use karte::{Karte, VERSION};
+use app::{App, VERSION};
 
-/// Lokale Karte der offenen PRs der Craft-Apps / local map of the Craft apps' open PRs
 #[derive(Parser)]
-#[command(version)]
+#[command(
+    version,
+    about = "Local map of the Craft apps' open PRs / Lokale Karte der offenen PRs der Craft-Apps"
+)]
 struct Args {
-    /// Alles neu laden / full reload
-    #[arg(long)]
-    neu: bool,
-    /// Laden und enden / fetch and exit
-    #[arg(long)]
-    nur_laden: bool,
-    /// Kein Browser / no browser
-    #[arg(long)]
-    kein_browser: bool,
-    /// Ordner für Daten und Log / folder for data and log
-    #[arg(long, value_name = "PFAD")]
-    ordner: Option<PathBuf>,
-    // Port 0 wählt einen zufälligen Port, den der Dienst nicht kennt (Host-Prüfung)
+    #[arg(long, alias = "neu", help = "Full reload / Alles neu laden")]
+    reload: bool,
+    #[arg(long, alias = "nur-laden", help = "Fetch and exit / Laden und enden")]
+    fetch_only: bool,
+    #[arg(long, alias = "kein-browser", help = "No browser / Kein Browser")]
+    no_browser: bool,
+    #[arg(
+        long,
+        alias = "ordner",
+        value_name = "PATH",
+        help = "Folder for data and log / Ordner für Daten und Log"
+    )]
+    dir: Option<PathBuf>,
     #[arg(long, default_value_t = 47835)]
     port: u16,
 }
 
-/// Wo das System Programmdaten erwartet; `cargo install` hat keinen eigenen Ordner dafür.
-fn datenordner() -> Option<PathBuf> {
-    let aus = |name: &str| {
+fn data_dir() -> Option<PathBuf> {
+    let out = |name: &str| {
         env::var_os(name)
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
     };
-    let basis = if cfg!(windows) {
-        aus("LOCALAPPDATA")
+    let base = if cfg!(windows) {
+        out("LOCALAPPDATA")
     } else if cfg!(target_os = "macos") {
-        aus("HOME").map(|p| p.join("Library/Application Support"))
+        out("HOME").map(|p| p.join("Library/Application Support"))
     } else {
-        aus("XDG_DATA_HOME").or_else(|| aus("HOME").map(|p| p.join(".local/share")))
+        out("XDG_DATA_HOME").or_else(|| out("HOME").map(|p| p.join(".local/share")))
     };
-    basis.map(|b| b.join("pr-karte"))
+    base.map(|b| b.join("pr-karte"))
 }
 
-fn oeffne(adresse: &str) {
-    let (programm, vorne): (_, &[&str]) = if cfg!(windows) {
+fn open_browser(address: &str) {
+    let (program, leading): (_, &[&str]) = if cfg!(windows) {
         ("rundll32", &["url.dll,FileProtocolHandler"])
     } else if cfg!(target_os = "macos") {
         ("open", &[])
     } else {
         ("xdg-open", &[])
     };
-    let mut befehl = Command::new(programm);
-    befehl
-        .args(vorne)
-        .arg(adresse)
+    let mut command = Command::new(program);
+    command
+        .args(leading)
+        .arg(address)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    if befehl.spawn().is_err() {
-        println!("Bitte selbst öffnen / please open: {adresse}");
+    if command.spawn().is_err() {
+        println!("Please open / Bitte selbst öffnen: {address}");
     }
 }
 
-/// Fragt `/status` ab: nur eine PR-Karte antwortet dort mit ihrem Status-JSON.
-fn ist_pr_karte(port: u16) -> bool {
-    let ziel = SocketAddr::from(([127, 0, 0, 1], port));
-    let Ok(mut leitung) = TcpStream::connect_timeout(&ziel, Duration::from_secs(1)) else {
+fn is_pr_karte(port: u16) -> bool {
+    let target = SocketAddr::from(([127, 0, 0, 1], port));
+    let Ok(mut stream) = TcpStream::connect_timeout(&target, Duration::from_secs(1)) else {
         return false;
     };
-    let frist = Some(Duration::from_secs(2));
-    if leitung.set_read_timeout(frist).is_err() || leitung.set_write_timeout(frist).is_err() {
+    let timeout = Some(Duration::from_secs(2));
+    if stream.set_read_timeout(timeout).is_err() || stream.set_write_timeout(timeout).is_err() {
         return false;
     }
-    // Der Host muss stimmen, sonst weist der Dienst die Anfrage ab
-    let anfrage = format!(
-        "GET /status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
-    );
-    if leitung.write_all(anfrage.as_bytes()).is_err() {
+
+    let request =
+        format!("GET /status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+    if stream.write_all(request.as_bytes()).is_err() {
         return false;
     }
-    let mut roh = Vec::new();
-    // Ein Timeout nach der Antwort ist kein Fehler; gezählt wird, was angekommen ist
-    let _ = leitung.read_to_end(&mut roh);
-    let antwort = String::from_utf8_lossy(&roh);
-    antwort.starts_with("HTTP/1.")
-        && antwort.split_whitespace().nth(1) == Some("200")
-        && antwort.contains("\"version\"")
+    let mut raw = Vec::new();
+
+    let _ = stream.read_to_end(&mut raw);
+    let answer = String::from_utf8_lossy(&raw);
+    answer.starts_with("HTTP/1.")
+        && answer.split_whitespace().nth(1) == Some("200")
+        && answer.contains("\"version\"")
 }
 
 fn main() -> ExitCode {
     let a = Args::parse();
     if a.port == 0 {
-        eprintln!("--port 0 geht nicht / --port 0 is not usable, please pick a port");
+        eprintln!("--port 0 is not usable, please pick a port / --port 0 geht nicht");
         return ExitCode::from(2);
     }
-    let Some(ordner) = a.ordner.or_else(datenordner) else {
-        eprintln!("Kein Datenordner, bitte --ordner angeben / no data folder, please use --ordner");
+    let Some(dir) = a.dir.or_else(data_dir) else {
+        eprintln!("No data folder, please use --dir / Kein Datenordner, bitte --dir angeben");
         return ExitCode::from(2);
     };
-    if let Err(e) = std::fs::create_dir_all(&ordner) {
-        eprintln!("{}: {e}", ordner.display());
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!("{}: {e}", dir.display());
         return ExitCode::FAILURE;
     }
-    let (karte, wecker) = Karte::neu(ordner);
-    let karte = Arc::new(karte);
-    let (log, vorher) = (Arc::clone(&karte), std::panic::take_hook());
-    // Ohne den Ladefaden stünde die Seite still, ohne es zu sagen; darum endet dann alles
+    let (app, waker) = App::new(dir);
+    let app = Arc::new(app);
+    let (log, before) = (Arc::clone(&app), std::panic::take_hook());
+
     std::panic::set_hook(Box::new(move |p| {
-        vorher(p);
-        log.log("CRITICAL", &format!("Absturz: {p}"));
+        before(p);
+        log.log("CRITICAL", &format!("Crash: {p}"));
         std::process::exit(101);
     }));
 
-    if a.nur_laden {
-        let ok = karte.aktualisiere(a.neu);
-        println!("{}", karte.status_json());
-        let ganz = ok && karte.sperre(&karte.status).fehler.is_empty();
-        return if ganz {
+    if a.fetch_only {
+        let ok = app.refresh(a.reload);
+        println!("{}", app.status_json());
+        let complete = ok && app.lock(&app.status).errors.is_empty();
+        return if complete {
             ExitCode::SUCCESS
         } else {
             ExitCode::FAILURE
         };
     }
 
-    let adresse = format!("http://127.0.0.1:{}/", a.port);
-    let leitung = match TcpListener::bind(("127.0.0.1", a.port)) {
-        Ok(leitung) => leitung,
+    let address = format!("http://127.0.0.1:{}/", a.port);
+    let listener = match TcpListener::bind(("127.0.0.1", a.port)) {
+        Ok(listener) => listener,
         Err(e) if e.kind() == ErrorKind::AddrInUse => {
-            if !ist_pr_karte(a.port) {
+            if !is_pr_karte(a.port) {
                 eprintln!(
-                    "Port {}: belegt von einem anderen Programm / in use by another program",
+                    "Port {}: in use by another program / belegt von einem anderen Programm",
                     a.port
                 );
                 return ExitCode::FAILURE;
             }
-            println!("Läuft schon / already running: {adresse}");
-            if a.neu {
+            println!("Already running / Läuft schon: {address}");
+            if a.reload {
                 println!(
-                    "--neu: erst das Fenster PR-Karte schließen / close the PR-Karte window first"
+                    "--reload: close the PR-Karte window first / erst das Fenster PR-Karte schließen"
                 );
                 return ExitCode::FAILURE;
             }
-            if !a.kein_browser {
-                oeffne(&adresse);
+            if !a.no_browser {
+                open_browser(&address);
             }
             return ExitCode::SUCCESS;
         }
@@ -169,23 +166,23 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let server = match Server::from_listener(leitung, None) {
+    let server = match Server::from_listener(listener, None) {
         Ok(server) => server,
         Err(e) => {
             eprintln!("Port {}: {e}", a.port);
             return ExitCode::FAILURE;
         }
     };
-    karte.log("INFO", "Start");
-    karte.erinnere();
-    karte.lade_jetzt();
-    let laden = Arc::clone(&karte);
-    thread::spawn(move || laden.dauerlauf(&wecker, a.neu));
-    println!("PR-Karte {VERSION}: {adresse}  (Fenster schließen beendet / close window to stop)");
-    if !a.kein_browser {
-        oeffne(&adresse);
+    app.log("INFO", "Start");
+    app.restore_login();
+    app.load_now();
+    let loader = Arc::clone(&app);
+    thread::spawn(move || loader.run_loop(&waker, a.reload));
+    println!("PR-Karte {VERSION}: {address}  (close window to stop / Fenster schließen beendet)");
+    if !a.no_browser {
+        open_browser(&address);
     }
-    dienst::bediene(&server, a.port, &karte);
+    web::serve(&server, a.port, &app);
     ExitCode::SUCCESS
 }
 
@@ -193,28 +190,27 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
-    /// Ein Scheinprogramm auf einem freien Port, das genau diese Antwort schickt.
-    fn scheinantwort(antwort: &'static [u8]) -> u16 {
-        let leitung = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let port = leitung.local_addr().unwrap().port();
+    fn fake_answer(answer: &'static [u8]) -> u16 {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
         thread::spawn(move || {
-            let (mut verbindung, _) = leitung.accept().unwrap();
-            let mut anfrage = [0u8; 512];
-            let _ = verbindung.read(&mut anfrage);
-            let _ = verbindung.write_all(antwort);
+            let (mut connection, _) = listener.accept().unwrap();
+            let mut request = [0u8; 512];
+            let _ = connection.read(&mut request);
+            let _ = connection.write_all(answer);
         });
         port
     }
 
     #[test]
-    fn fremder_dienst_ist_keine_pr_karte() {
-        let port = scheinantwort(b"HTTP/1.1 200 OK\r\n\r\n<html>fremd</html>");
-        assert!(!ist_pr_karte(port));
+    fn foreign_service_is_not_pr_karte() {
+        let port = fake_answer(b"HTTP/1.1 200 OK\r\n\r\n<html>foreign</html>");
+        assert!(!is_pr_karte(port));
     }
 
     #[test]
-    fn status_mit_version_ist_pr_karte() {
-        let port = scheinantwort(b"HTTP/1.1 200 OK\r\n\r\n{\"version\":\"3.0.0\"}");
-        assert!(ist_pr_karte(port));
+    fn status_with_version_is_pr_karte() {
+        let port = fake_answer(b"HTTP/1.1 200 OK\r\n\r\n{\"version\":\"3.0.0\"}");
+        assert!(is_pr_karte(port));
     }
 }

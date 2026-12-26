@@ -5,9 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ArtCraft PRs</title>
     <link rel="icon" href="data:," />
-    <!-- UI pass follows "unslop" by Damir Sokolovsky (@heydamir), CC BY 4.0 -->
     <style>
-      /* Vorbild: Arrangement-Fenster einer DAW. Neutraler Graphit, Farbe steckt nur in den Clips. */
       :root {
         color-scheme: dark;
         --desk: #1e1f21;
@@ -25,11 +23,11 @@
         --review: #62aefc;
         --conflict: #b8503c;
         --idle: #7c8184;
-        --auf: #17181a;
-        --krit: #ff7454;
+        --on-fill: #17181a;
+        --critical: #ff7454;
         --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
         --din: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
-        --rand: clamp(12px, 2.5vw, 32px);
+        --edge: clamp(12px, 2.5vw, 32px);
       }
       @media (prefers-color-scheme: light) {
         :root {
@@ -48,9 +46,8 @@
           --changes: #e6583a;
           --review: #3d8fe3;
           --conflict: #a8412c;
-          /* 3:1 gegen den Tisch, sonst verschwinden Entwurf-Rahmen */
           --idle: #767b7e;
-          --krit: #a8412c;
+          --critical: #a8412c;
         }
       }
       * {
@@ -107,18 +104,17 @@
         line-height: 20px;
         color: var(--text2);
       }
-      .abschnitt {
+      .section-head {
         margin: 56px 0 16px;
       }
-      .fussnote {
+      .footnote {
         margin-top: 48px;
         max-width: 80ch;
       }
 
-      /* Kopf: das Projekt ist die Überschrift, darunter die Ansichten */
       header {
         background: var(--bar);
-        padding: 8px var(--rand) 0;
+        padding: 8px var(--edge) 0;
         border-bottom: 1px solid var(--line);
       }
       @media (min-width: 720px) {
@@ -128,7 +124,7 @@
           z-index: 2;
         }
       }
-      .reihe {
+      .row {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -150,7 +146,6 @@
       button:hover {
         background: var(--lift);
       }
-      /* Sofortige Antwort beim Drücken; bewegt wird nur transform */
       button,
       a.clip {
         transition:
@@ -177,20 +172,20 @@
         color: var(--text2);
         background: none;
       }
-      #projekte {
+      #projects {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
       }
-      .paar {
+      .pair {
         display: flex;
       }
-      .paar + .paar {
+      .pair + .pair {
         margin-left: 12px;
         padding-left: 12px;
         border-left: 1px solid var(--line);
       }
-      #projekte button {
+      #projects button {
         height: 44px;
         padding: 0 10px;
         border: 0;
@@ -199,35 +194,35 @@
         font-stretch: 85%;
         color: var(--text2);
       }
-      #projekte .paar:first-child button:first-child {
+      #projects .pair:first-child button:first-child {
         padding-left: 0;
       }
-      #projekte button:hover,
-      #projekte button[aria-pressed="true"] {
+      #projects button:hover,
+      #projects button[aria-pressed="true"] {
         color: var(--text);
       }
-      #projekte button[aria-pressed="false"] {
+      #projects button[aria-pressed="false"] {
         font-weight: 400;
       }
-      #werkzeug {
+      #tools {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         margin-left: auto;
       }
-      #werkzeug button {
+      #tools button {
         height: 32px;
       }
-      #werkzeug button:hover {
+      #tools button:hover {
         background: var(--lift);
       }
-      #ansichten {
+      #views {
         display: flex;
         flex-wrap: wrap;
         gap: 0 20px;
       }
-      #ansichten button {
+      #views button {
         height: 40px;
         padding: 0;
         border: 0;
@@ -235,14 +230,14 @@
         background: none;
         color: var(--text2);
       }
-      #ansichten button:hover {
+      #views button:hover {
         color: var(--text);
       }
-      #ansichten button[aria-pressed="true"] {
+      #views button[aria-pressed="true"] {
         color: var(--text);
         box-shadow: inset 0 -3px 0 var(--text);
       }
-      #suche {
+      #search {
         flex: 0 1 300px;
         min-width: 0;
         height: 32px;
@@ -254,37 +249,35 @@
           font-size: 24px;
           line-height: 30px;
         }
-        #projekte button {
+        #projects button {
           height: 40px;
           padding: 0 5px;
           font-size: 17px;
           font-stretch: 75%;
         }
-        .paar + .paar {
+        .pair + .pair {
           margin-left: 4px;
           padding-left: 4px;
         }
-        /* Stand und Knöpfe bleiben in einer Zeile, der Stand kürzt sich */
-        #werkzeug {
+        #tools {
           flex-wrap: nowrap;
           width: 100%;
           margin-bottom: 4px;
           font-size: 14px;
         }
-        #werkzeug button {
+        #tools button {
           flex: none;
           padding: 0 8px;
         }
-        #stand {
+        #status {
           min-width: 0;
           margin-right: auto;
           overflow: hidden;
           white-space: nowrap;
           text-overflow: ellipsis;
         }
-        /* Eine wischbare Zeile statt Umbruch; die Ränder laufen aus, links erst nach dem Wischen (--li) */
-        #projekte,
-        #ansichten {
+        #projects,
+        #views {
           flex-wrap: nowrap;
           max-width: 100%;
           padding-right: 24px;
@@ -293,68 +286,66 @@
           white-space: nowrap;
           mask-image: linear-gradient(to right, transparent, #000 var(--li, 0px), #000 calc(100% - 24px), transparent);
         }
-        #projekte > *,
-        #ansichten > * {
+        #projects > *,
+        #views > * {
           flex: none;
         }
-        #suche {
+        #search {
           flex-basis: 100%;
           margin: 4px 0 8px;
         }
       }
 
       .layout {
-        padding: 24px var(--rand) 64px;
+        padding: 24px var(--edge) 64px;
       }
       main {
         min-width: 0;
       }
-      .titel {
+      .title {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 12px 24px;
       }
-      .titel + * {
+      .title + * {
         margin-top: 20px;
       }
-      .hinweis {
+      .hint {
         margin-bottom: 28px;
       }
-      .leiste {
+      .toolbar {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         margin-bottom: 24px;
       }
-      .leiste button {
+      .toolbar button {
         display: flex;
         align-items: center;
         gap: 8px;
         border-color: transparent;
         background: var(--lane);
       }
-      .leiste button:hover {
+      .toolbar button:hover {
         background: var(--lift);
       }
-      .leiste button[aria-pressed="false"] {
+      .toolbar button[aria-pressed="false"] {
         text-decoration: line-through;
         background: none;
         border: 1px dashed var(--line);
       }
-      #fehlerliste {
+      #bug-list {
         scroll-margin: 120px;
       }
-      /* Hier gilt immer genau einer, nichts wird ausgeblendet */
-      #fehlerliste .leiste button[aria-pressed="false"] {
+      #bug-list .toolbar button[aria-pressed="false"] {
         text-decoration: none;
         border-style: solid;
       }
 
-      /* Eine Zelle = ein PR, Kreis = ein Issue / one cell = one PR, circle = one issue */
-      .zellen {
+      .cells {
         display: flex;
         flex-wrap: wrap;
         align-content: start;
@@ -368,7 +359,7 @@
         border-radius: 2px;
         background: var(--idle);
       }
-      .gross .c {
+      .large .c {
         width: 24px;
         height: 24px;
       }
@@ -376,7 +367,7 @@
         background: var(--done);
       }
       .c.changes {
-        background: linear-gradient(var(--auf), var(--auf)) center / 6px 6px no-repeat var(--changes);
+        background: linear-gradient(var(--on-fill), var(--on-fill)) center / 6px 6px no-repeat var(--changes);
       }
       .c.draft {
         background: none;
@@ -396,10 +387,10 @@
         outline: 2px solid var(--text);
         outline-offset: 1px;
       }
-      .dicht .zellen {
+      .dense .cells {
         gap: 3px;
       }
-      .dicht .c {
+      .dense .c {
         width: 11px;
         height: 11px;
       }
@@ -408,14 +399,13 @@
         content-visibility: auto;
         contain-intrinsic-size: auto 200px;
       }
-      .kopf {
+      .head {
         display: flex;
         align-items: baseline;
         gap: 8px;
         margin-bottom: 12px;
       }
 
-      /* Clip: voll = erledigt, Streifen oben = in Arbeit, leerer Platz = offen (ohne Farbe lesbar) */
       .clip {
         display: grid;
         place-items: center;
@@ -432,7 +422,7 @@
       }
       .clip.done {
         background: var(--f);
-        color: var(--auf);
+        color: var(--on-fill);
         font-weight: 600;
       }
       .clip.doing {
@@ -440,15 +430,15 @@
         color: var(--text);
         padding-top: 8px;
       }
-      .clip.mein {
+      .clip.own {
         box-shadow: inset 0 0 0 2px var(--mine);
       }
-      .clip.done.mein {
+      .clip.done.own {
         box-shadow:
           inset 0 0 0 2px var(--mine),
-          inset 0 0 0 4px var(--auf);
+          inset 0 0 0 4px var(--on-fill);
       }
-      .nur-frei .raster .clip:not(.frei) {
+      .only-free .grid .clip:not(.free) {
         opacity: 0.3;
       }
       a.clip:hover,
@@ -457,13 +447,12 @@
         filter: brightness(1.2);
       }
 
-      /* Arrangement: Kopf links, Clips rechts, alle Spuren im selben Raster */
       .arrangement {
         display: grid;
         gap: 2px;
         margin-top: 20px;
       }
-      .spur {
+      .lane {
         display: grid;
         gap: 8px 16px;
         align-items: center;
@@ -471,10 +460,10 @@
         background: var(--lane);
         border-left: 6px solid var(--f, var(--text));
       }
-      .spur.an {
+      .lane.on {
         background: var(--lift);
       }
-      .spur > button:first-child {
+      .lane > button:first-child {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
@@ -487,16 +476,16 @@
         text-align: left;
         line-height: 40px;
       }
-      .spur > button:first-child:hover h3 {
+      .lane > button:first-child:hover h3 {
         text-decoration: underline;
       }
-      .spur h3 {
+      .lane h3 {
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
         line-height: 40px;
       }
-      .raster {
+      .grid {
         display: grid;
         grid-template-columns: repeat(var(--n), minmax(0, 1fr));
         gap: 3px;
@@ -506,7 +495,7 @@
         margin-bottom: 8px;
         background: var(--bar);
       }
-      .master .links {
+      .master .lane-name {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
@@ -519,11 +508,11 @@
       .master .clip.done {
         color: var(--bar);
       }
-      .balken {
+      .bar {
         display: flex;
         gap: 3px;
       }
-      .balken > * {
+      .bar > * {
         flex: var(--n) 1 0;
         min-width: 3px;
       }
@@ -535,20 +524,20 @@
         font-size: 15px;
       }
       @media (min-width: 900px) {
-        .spur {
+        .lane {
           grid-template-columns: 330px minmax(0, 1fr);
         }
       }
       @media (max-width: 899px) {
-        .spur {
+        .lane {
           padding: 4px 8px 10px 0;
         }
-        .spur .raster,
-        .spur .balken {
+        .lane .grid,
+        .lane .bar {
           margin-left: 12px;
           gap: 2px;
         }
-        .raster .clip {
+        .grid .clip {
           height: 28px;
           font-size: 0;
         }
@@ -559,37 +548,36 @@
         }
       }
 
-      /* Detail der gewählten Spur, wie der Clip-Editor unter dem Arrangement */
       .detail {
         margin-top: 24px;
         padding: 20px 20px 28px;
         background: var(--lane);
         border-top: 6px solid var(--f);
       }
-      .detail .kopf {
+      .detail .head {
         flex-wrap: wrap;
         gap: 4px 20px;
         margin-bottom: 16px;
       }
-      .offenlage {
+      .detail-body {
         display: grid;
         gap: 32px 48px;
       }
-      .pakete {
+      .packages {
         display: grid;
         gap: 0 32px;
       }
       @media (min-width: 1000px) {
-        .offenlage {
+        .detail-body {
           grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
         }
       }
       @media (min-width: 1240px) {
-        .pakete {
+        .packages {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
-      .pakete li {
+      .packages li {
         display: grid;
         grid-template-columns: 44px minmax(0, 1fr);
         align-content: start;
@@ -599,75 +587,74 @@
         overflow-wrap: anywhere;
         scroll-margin: 140px;
       }
-      .pakete li.gezielt {
+      .packages li.targeted {
         background: var(--lift);
         box-shadow: 0 0 0 8px var(--lift);
         border-color: transparent;
       }
-      .verweis {
+      .ref {
         color: var(--text);
         text-decoration: underline;
         text-decoration-color: var(--idle);
         text-underline-offset: 3px;
       }
-      .verweis:hover {
+      .ref:hover {
         text-decoration-color: currentColor;
       }
-      .pakete li li {
+      .packages li li {
         display: block;
         padding: 0;
         border: 0;
       }
-      .pakete summary {
+      .packages summary {
         cursor: pointer;
       }
-      .pruef li {
+      .checks li {
         display: grid;
         grid-template-columns: 16px minmax(0, 1fr);
         gap: 12px;
         padding: 6px 0;
         overflow-wrap: anywhere;
       }
-      .haken {
+      .check {
         width: 16px;
         height: 16px;
         margin-top: 3px;
         border: 1.5px solid var(--text2);
         border-radius: 3px;
       }
-      .haken.ja {
+      .check.yes {
         border-color: var(--done);
         background: var(--done);
       }
-      .haken.halb {
+      .check.half {
         border-color: var(--doing);
         background: linear-gradient(to top, var(--doing) 50%, transparent 50%);
       }
 
-      /* Weg zur vollen Parität: drei Strecken auf einer Stundenachse */
-      .weg {
+      .outlook {
         display: grid;
         gap: 40px 48px;
       }
       @media (min-width: 1000px) {
-        .weg {
+        .outlook {
           grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
         }
       }
-      .strecke {
+      .range {
         display: grid;
         grid-template-columns: 110px minmax(0, 1fr);
         gap: 4px 16px;
         align-items: center;
         padding: 10px 0;
       }
-      .strecke .schiene {
+      .range .rail {
         position: relative;
         height: 32px;
         border-radius: 3px;
         background: var(--slot);
       }
-      .strecke .fuellung {
+      .range .fill {
         height: 100%;
         border-radius: 3px;
         background: linear-gradient(
@@ -677,7 +664,7 @@
           transparent var(--b)
         );
       }
-      .strecke .marke {
+      .range .marker {
         position: absolute;
         top: -4px;
         bottom: -4px;
@@ -685,28 +672,27 @@
         width: 3px;
         background: var(--text);
       }
-      .strecke .num {
+      .range .num {
         grid-column: 2;
       }
 
-      .breit .strecke {
+      .wide .range {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         overflow-wrap: anywhere;
       }
-      .breit .schiene {
+      .wide .rail {
         height: 20px;
       }
       @media (max-width: 599px) {
-        .breit .strecke {
+        .wide .range {
           grid-template-columns: minmax(0, 1fr);
         }
-        .breit .strecke .num {
+        .wide .range .num {
           grid-column: 1;
         }
       }
 
-      /* LoopCraft: Meilensteine als Pads */
-      .padfeld {
+      .pad-field {
         display: grid;
         gap: 32px;
         align-items: start;
@@ -719,7 +705,7 @@
         gap: 8px;
       }
       @media (min-width: 1080px) {
-        .padfeld {
+        .pad-field {
           grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
         }
         .pads {
@@ -735,7 +721,7 @@
         text-align: left;
         font: 14px/20px var(--sans);
       }
-      .pads .oben {
+      .pads .top {
         display: flex;
         justify-content: space-between;
       }
@@ -746,25 +732,24 @@
         outline: 3px solid var(--text);
         outline-offset: 2px;
       }
-      .padfeld .detail {
+      .pad-field .detail {
         margin: 0;
       }
 
-      /* Craft Status */
-      .stand-balken {
+      .state-bar {
         margin-top: 20px;
       }
-      .stand-balken button {
+      .state-bar button {
         height: 48px;
         padding: 0;
         border: 0;
         border-radius: 3px;
         background: var(--f);
       }
-      .stand-balken button:hover {
+      .state-bar button:hover {
         filter: brightness(1.15);
       }
-      .stand-balken button[aria-pressed="true"] {
+      .state-bar button[aria-pressed="true"] {
         outline: 3px solid var(--text);
         outline-offset: 2px;
       }
@@ -781,7 +766,7 @@
         padding: 0 10px;
         border: 0;
       }
-      .nur-meine[aria-pressed="true"],
+      .only-mine[aria-pressed="true"],
       .filter button[aria-pressed="true"] {
         background: var(--lift);
       }
@@ -789,62 +774,61 @@
         color: var(--text);
         font-weight: 600;
       }
-      .punkt {
+      .dot {
         flex: none;
         width: 12px;
         height: 12px;
         border-radius: 2px;
         background: var(--f);
       }
-      .gruppe {
+      .group {
         display: grid;
         align-content: start;
         gap: 48px;
       }
-      .zwei {
+      .two {
         display: grid;
         gap: 48px;
         margin-top: 40px;
       }
       @media (min-width: 1080px) {
-        .zwei {
+        .two {
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         }
       }
-      .liste > ul > li,
-      .liste > li {
+      .list > ul > li,
+      .list > li {
         display: grid;
         gap: 2px 16px;
         padding: 10px 0;
         border-top: 1px solid var(--line);
         overflow-wrap: anywhere;
       }
-      .liste > button {
+      .list > button {
         margin-top: 12px;
       }
-      .liste .oben {
+      .list .top {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
         gap: 0 12px;
       }
-      .marken {
+      .tags {
         display: flex;
         flex-wrap: wrap;
         gap: 4px;
       }
-      .marke-text {
+      .tag {
         padding: 0 8px;
         border-radius: 3px;
         background: color-mix(in srgb, var(--f) 22%, var(--desk));
         font-size: 13px;
         line-height: 22px;
       }
-      /* Ungelesenes trägt Punkt und fetten Titel, Farbe steckt nur in dem, was zu tun ist */
-      .punkte-liste > li {
+      .points-list > li {
         padding: 16px 0;
       }
-      .punkte-liste .inhalt {
+      .points-list .content {
         display: grid;
         gap: 6px;
         max-width: 92ch;
@@ -853,16 +837,16 @@
         display: flex;
         align-items: center;
       }
-      .nr .alter {
+      .nr .age {
         margin-left: auto;
       }
-      .titelzeile {
+      .title-line {
         font-size: 16px;
       }
-      .frisch .titelzeile {
+      .fresh .title-line {
         font-weight: 600;
       }
-      .frisch .nr > a::after {
+      .fresh .nr > a::after {
         content: "";
         display: inline-block;
         width: 8px;
@@ -871,36 +855,36 @@
         border-radius: 50%;
         background: var(--review);
       }
-      .zitat {
+      .quote {
         display: -webkit-box;
         overflow: hidden;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
       }
       @media (min-width: 900px) {
-        .punkte-liste > li {
+        .points-list > li {
           grid-template-columns: 136px minmax(0, 1fr);
         }
-        .punkte-liste .nr {
+        .points-list .nr {
           display: block;
         }
-        .punkte-liste .nr .alter {
+        .points-list .nr .age {
           display: block;
         }
       }
-      .nur-vorlesen {
+      .sr-only {
         position: absolute;
         width: 1px;
         height: 1px;
         overflow: hidden;
         clip-path: inset(50%);
       }
-      .zaehler.neu {
+      .counter.new {
         background: var(--review);
-        color: var(--auf);
+        color: var(--on-fill);
         font-weight: 600;
       }
-      .zaehler {
+      .counter {
         display: inline-block;
         min-width: 20px;
         margin-left: 6px;
@@ -913,43 +897,42 @@
         vertical-align: 2px;
         text-align: center;
       }
-      .rang > li {
+      .ranked > li {
         grid-template-columns: 48px minmax(0, 1fr);
       }
-      .rang .punkte {
+      .ranked .points {
         font: 600 22px/24px var(--din);
         font-variant-numeric: tabular-nums;
         color: var(--text2);
       }
-      .rang .punkte.krit {
-        color: var(--krit);
+      .ranked .points.critical {
+        color: var(--critical);
       }
 
-      .punkte-liste .erledigt {
+      .points-list .tick {
         justify-self: start;
         height: 28px;
         padding: 0 10px;
         font-size: 13px;
       }
       @media (pointer: coarse) {
-        .punkte-liste .erledigt {
+        .points-list .tick {
           height: 36px;
         }
       }
-      .weg summary,
-      .nachbarn summary,
-      .zwei + details summary {
+      .outlook summary,
+      .neighbors summary,
+      .two + details summary {
         cursor: pointer;
       }
 
-      /* Überschneidungen: ein Hinweis in Textfarbe, die Dateien erst beim Aufklappen */
-      .nachbarn > ul {
+      .neighbors > ul {
         display: grid;
         gap: 8px;
         margin-top: 4px;
         padding-left: 16px;
       }
-      .dateien {
+      .files {
         font:
           13px/18px ui-monospace,
           Consolas,
@@ -957,31 +940,29 @@
         overflow-wrap: anywhere;
       }
 
-      /* Frei und Gemergt */
-      .nehmen {
+      .take {
         --f: var(--text);
       }
-      .nehmen .pakete {
+      .take .packages {
         grid-template-columns: minmax(0, 1fr);
       }
-      .nehmen section {
+      .take section {
         scroll-margin: 120px;
       }
-      .nehmen section > button {
+      .take section > button {
         margin-top: 12px;
       }
-      .liste li.mine {
+      .list li.mine {
         padding-left: 12px;
         box-shadow: inset 3px 0 0 var(--mine);
       }
-      .tage {
+      .days {
         display: grid;
         gap: 40px;
         max-width: 110ch;
       }
 
-      /* Projektwahl */
-      .auswahl {
+      .choices {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
         gap: 4px;
@@ -989,8 +970,8 @@
         padding: 0;
         border: 0;
       }
-      .auswahl label,
-      .alle-repos {
+      .choices label,
+      .all-repos {
         display: grid;
         grid-template-columns: 20px minmax(0, 1fr);
         gap: 0 12px;
@@ -1001,15 +982,15 @@
         overflow-wrap: anywhere;
         cursor: pointer;
       }
-      .auswahl label:hover,
-      .alle-repos:hover {
+      .choices label:hover,
+      .all-repos:hover {
         background: var(--lift);
       }
-      .auswahl label:has(:checked) {
+      .choices label:has(:checked) {
         box-shadow: inset 6px 0 0 var(--text);
       }
-      .auswahl .num,
-      .alle-repos .meta {
+      .choices .num,
+      .all-repos .meta {
         grid-column: 2;
       }
       input[type="checkbox"] {
@@ -1019,7 +1000,7 @@
         padding: 0;
         accent-color: var(--text);
       }
-      .knoepfe {
+      .buttons {
         display: flex;
         gap: 8px;
         position: sticky;
@@ -1028,16 +1009,16 @@
         padding: 12px 0;
         background: var(--desk);
       }
-      .haupt {
+      .primary {
         border-color: var(--text);
         background: var(--text);
         color: var(--desk);
         font-weight: 600;
       }
-      .haupt:hover:not(:disabled) {
+      .primary:hover:not(:disabled) {
         background: var(--text2);
       }
-      .haupt:disabled {
+      .primary:disabled {
         border-color: var(--line);
       }
 
@@ -1066,39 +1047,39 @@
       .person button:hover {
         text-decoration: underline;
       }
-      .zeile {
+      .line {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
         gap: 8px;
         align-items: baseline;
       }
-      .zeile a:last-child {
+      .line a:last-child {
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
       }
 
-      .brett {
+      .board {
         display: grid;
         gap: 16px;
         align-items: start;
       }
       @media (min-width: 720px) {
-        .brett {
+        .board {
           grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
         }
       }
-      .spalte {
+      .column {
         padding-top: 12px;
         border-top: 6px solid var(--idle);
       }
-      .spalte.approved {
+      .column.approved {
         border-color: var(--done);
       }
-      .spalte.changes {
+      .column.changes {
         border-color: var(--changes);
       }
-      .spalte.draft {
+      .column.draft {
         border-top-style: dashed;
       }
       .ticket {
@@ -1113,24 +1094,23 @@
       .ticket.mine {
         box-shadow: inset 0 0 0 2px var(--mine);
       }
-      .spalte > button {
+      .column > button {
         width: 100%;
         margin-top: 8px;
       }
 
-      /* Verbindungen: feste Zeilenhöhe, damit die Linien ohne Messen stimmen */
-      .netzrahmen {
+      .net-frame {
         overflow-x: auto;
       }
-      .netz {
+      .net {
         display: grid;
         grid-template-columns: minmax(240px, 1fr) 96px minmax(280px, 1fr) 96px 180px;
         min-width: 900px;
       }
-      .netz h2 {
+      .net h2 {
         margin-bottom: 8px;
       }
-      .knoten {
+      .node {
         display: flex;
         align-items: center;
         gap: 8px;
@@ -1140,35 +1120,35 @@
         border-radius: 3px;
         background: var(--lane);
       }
-      .knoten.mine {
+      .node.mine {
         box-shadow: inset 0 0 0 2px var(--mine);
       }
-      .knoten .num {
+      .node .num {
         flex: none;
       }
-      .netz path.lose {
+      .net path.loose {
         stroke-dasharray: 4 4;
       }
-      .knoten span:last-child {
+      .node span:last-child {
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
       }
-      .netz svg {
+      .net svg {
         display: block;
         overflow: visible;
       }
-      .netz path {
+      .net path {
         fill: none;
         stroke: var(--idle);
         stroke-width: 1.5;
       }
-      .netz.fokus .knoten:not(.an),
-      .netz.fokus path:not(.an) {
+      .net.focus .node:not(.on),
+      .net.focus path:not(.on) {
         opacity: 0.25;
       }
 
-      #tipp {
+      #tooltip {
         position: fixed;
         z-index: 3;
         max-width: 340px;
@@ -1180,31 +1160,31 @@
         overflow-wrap: anywhere;
       }
       footer {
-        padding: 0 var(--rand) 24px;
+        padding: 0 var(--edge) 24px;
       }
     </style>
   </head>
   <body>
     <header>
-      <div class="reihe">
-        <nav id="projekte" aria-label="Projekt / Project"></nav>
-        <div id="werkzeug">
-          <span class="meta" id="stand" role="status"></span>
-          <button id="waehlen" type="button"></button>
-          <button id="neu" type="button"></button>
-          <button id="sprache" type="button"></button>
+      <div class="row">
+        <nav id="projects" aria-label="Projekt / Project"></nav>
+        <div id="tools">
+          <span class="meta" id="status" role="status"></span>
+          <button id="choose" type="button"></button>
+          <button id="refresh" type="button"></button>
+          <button id="language" type="button"></button>
         </div>
       </div>
-      <div class="reihe">
-        <nav id="ansichten" aria-label="Ansicht / View"></nav>
-        <input id="suche" type="search" />
+      <div class="row">
+        <nav id="views" aria-label="Ansicht / View"></nav>
+        <input id="search" type="search" />
       </div>
     </header>
     <div class="layout">
-      <main id="inhalt"></main>
+      <main id="content"></main>
     </div>
-    <footer class="meta" id="fuss"></footer>
-    <div id="tipp" hidden></div>
+    <footer class="meta" id="footer"></footer>
+    <div id="tooltip" hidden></div>
 
     <script>
       "use strict";
@@ -1265,11 +1245,11 @@
           sharedFiles: (n) => `${n} shared ${n === 1 ? "file" : "files"}`,
           filesMore: (n) => `and ${n} more`,
           free: (n) => `Free to pick up (${n})`,
-          headZahlen: (name, p) => (p == null ? `${name}: readiness` : `${name} is about ${p} % ready for real work`),
+          headNumbers: (name, p) => (p == null ? `${name}: readiness` : `${name} is about ${p} % ready for real work`),
           numbers: "Headline numbers",
           areas: "By area",
           areaHours: (p, h) => `${p} %` + (h ? `, about ${h} h to go` : ""),
-          basisZahlen:
+          basisNumbers:
             "Taken from the tables in the project's ROADMAP.md. Most values are estimates by the project itself.",
           restPrs: "My other open PRs",
           restIssues: "Other issues that concern me",
@@ -1480,11 +1460,11 @@
           sharedFiles: (n) => `${n} ${n === 1 ? "gemeinsame Datei" : "gemeinsame Dateien"}`,
           filesMore: (n) => `und ${n} weitere`,
           free: (n) => `Frei zum Greifen (${n})`,
-          headZahlen: (name, p) => (p == null ? `${name}: Reife` : `${name} ist etwa zu ${p} % reif für echte Arbeit`),
+          headNumbers: (name, p) => (p == null ? `${name}: Reife` : `${name} ist etwa zu ${p} % reif für echte Arbeit`),
           numbers: "Kennzahlen",
           areas: "Nach Bereich",
           areaHours: (p, h) => `${p} %` + (h ? `, noch etwa ${h.replaceAll(",", ".")} h` : ""),
-          basisZahlen: "Aus den Tabellen in ROADMAP.md des Projekts. Die meisten Werte schätzt das Projekt selbst.",
+          basisNumbers: "Aus den Tabellen in ROADMAP.md des Projekts. Die meisten Werte schätzt das Projekt selbst.",
           restPrs: "Meine weiteren offenen PRs",
           restIssues: "Weitere Issues, die mich betreffen",
           headPrs: (n, a) => `${n} ${n === "1" ? "offener PR" : "offene PRs"}, ${a} freigegeben`,
@@ -1652,7 +1632,7 @@
           count: (p, i) => `${p} ${p == 1 ? "PR" : "PRs"}` + (i ? `, ${i} ${i == 1 ? "Issue" : "Issues"}` : ""),
         },
       };
-      const STAENDE = {
+      const STATE_COLOR = {
         landable: "done",
         reviewable: "review",
         noci: "doing",
@@ -1661,14 +1641,13 @@
         work: "changes",
         draft: "idle",
       };
-      const STUFEN = ["approved", "changes", "waiting", "draft"];
-      const FARBE_PUNKT = { reply: "doing", review: "review", botnotes: "idle", conflict: "conflict" };
-      const NUR_PROJEKT = ["roadmap", "status", "take", "merged"];
-      const RANG = ["done", "doing", "open"];
-      const BRETT_SEITE = 40;
-      // Stand eines Fehlers und die Farbe seines Clips
-      const FEHLER = { open: "open", claimed: "open", doing: "doing", fixed: "done", closed: "done" };
-      const GRADE = ["data loss", "crash", "wrong result", "cosmetic", ""];
+      const STAGES = ["approved", "changes", "waiting", "draft"];
+      const ITEM_COLOR = { reply: "doing", review: "review", botnotes: "idle", conflict: "conflict" };
+      const PROJECT_ONLY = ["roadmap", "status", "take", "merged"];
+      const ORDER = ["done", "doing", "open"];
+      const BOARD_PAGE = 40;
+      const BUG_COLOR = { open: "open", claimed: "open", doing: "doing", fixed: "done", closed: "done" };
+      const GRADES = ["data loss", "crash", "wrong result", "cosmetic", ""];
       const $ = (id) => document.getElementById(id);
 
       const z = {
@@ -1678,44 +1657,38 @@
         aus: [],
         suche: "",
         lang: navigator.language.startsWith("de") ? "de" : "en",
-        // Verbindungen: `alle` Beteiligten oder nur `meine`
         netz: "alle",
       };
       try {
         Object.assign(z, JSON.parse(localStorage.getItem("pr-karte-2") || "{}"));
-      } catch {
-        /* kaputter Speicher: Vorgaben gelten */
-      }
+      } catch {}
       let d = null;
-      let zeigt = {};
-      const aufgeklappt = new Set();
-      let laedt = true;
-      let hilfe = null;
-      // Offene Projektwahl: { projekte: Set, alle }, sonst null
-      let entwurf = null;
-      let tippZu = new WeakMap();
+      let shown = {};
+      const expanded = new Set();
+      let loading = true;
+      let help = null;
+      let draft = null;
+      let tipFor = new WeakMap();
       const t = (k) => T[z.lang][k];
 
-      // Fremde Texte nur als Textknoten, nie als HTML
-      function el(tag, attr = {}, ...kinder) {
+      function el(tag, attr = {}, ...children) {
         const e = document.createElement(tag);
         for (const [k, v] of Object.entries(attr)) {
           if (k === "on") e.addEventListener("click", v);
           else if (v !== false && v != null) e.setAttribute(k, v);
         }
-        e.append(...kinder.filter((x) => x != null));
+        e.append(...children.filter((x) => x != null));
         return e;
       }
-      const url = (x, art) => `https://github.com/${d.org}/${encodeURIComponent(x.r)}/${art}/${Number(x.n)}`;
-      const link = (x, art, attr, ...k) =>
-        el("a", { href: url(x, art), target: "_blank", rel: "noopener", ...attr }, ...k);
+      const url = (x, kind) => `https://github.com/${d.org}/${encodeURIComponent(x.r)}/${kind}/${Number(x.n)}`;
+      const link = (x, kind, attr, ...k) =>
+        el("a", { href: url(x, kind), target: "_blank", rel: "noopener", ...attr }, ...k);
       const id = (x) => `${x.r}#${x.n}`;
-      const mein = (p) => p.a === d.ich;
+      const isMine = (p) => p.a === d.ich;
       const name = (w) => (["me", "all"].includes(w) ? t(w) : d.repos?.[w]?.name || w);
-      // Im eigenen Projekt reicht die Nummer
-      const nr = (x) => (x.r === z.projekt ? `#${x.n}` : id(x));
+      const ref = (x) => (x.r === z.projekt ? `#${x.n}` : id(x));
 
-      function alter(iso) {
+      function age(iso) {
         const min = (new Date(iso) - Date.now()) / 60000;
         const f = new Intl.RelativeTimeFormat(z.lang, { numeric: "auto" });
         if (min > -60) return f.format(Math.round(min), "minute");
@@ -1723,36 +1696,36 @@
         return f.format(Math.round(min / 1440), "day");
       }
 
-      const imProjekt = (x) => ["all", "me"].includes(z.projekt) || x.r === z.projekt;
-      function trifft(...texte) {
+      const inProject = (x) => ["all", "me"].includes(z.projekt) || x.r === z.projekt;
+      function matchesSearch(...texts) {
         const q = z.suche.trim().toLowerCase();
-        return !q || texte.join(" ").toLowerCase().includes(q);
+        return !q || texts.join(" ").toLowerCase().includes(q);
       }
-      const passt = (x) => imProjekt(x) && trifft(id(x), x.t, x.a, ...(x.as || []));
-      function gruppen(liste, von) {
+      const matches = (x) => inProject(x) && matchesSearch(id(x), x.t, x.a, ...(x.as || []));
+      function groupBy(list, from) {
         const m = new Map();
-        for (const x of liste) for (const k of von(x)) m.set(k, [...(m.get(k) || []), x]);
+        for (const x of list) for (const k of from(x)) m.set(k, [...(m.get(k) || []), x]);
         return m;
       }
 
-      function zelle(x, istIssue) {
-        const klasse = istIssue ? "issue" : x.s;
-        const meins = istIssue ? x.as.includes(d.ich) : mein(x);
-        const a = link(x, istIssue ? "issues" : "pull", {
-          class: `c ${klasse}${meins ? " mine" : ""}`,
-          "aria-label": `${id(x)} ${x.t}, ${t(klasse)}, ${istIssue ? x.as.join(", ") : x.a}`,
+      function cell(x, isIssue) {
+        const className = isIssue ? "issue" : x.s;
+        const owned = isIssue ? x.as.includes(d.ich) : isMine(x);
+        const a = link(x, isIssue ? "issues" : "pull", {
+          class: `c ${className}${owned ? " mine" : ""}`,
+          "aria-label": `${id(x)} ${x.t}, ${t(className)}, ${isIssue ? x.as.join(", ") : x.a}`,
         });
-        tippZu.set(a, { x, istIssue });
+        tipFor.set(a, { x, isIssue });
         return a;
       }
-      const stufe = (a, b) => STUFEN.indexOf(a.s) - STUFEN.indexOf(b.s) || b.u.localeCompare(a.u);
+      const stage = (a, b) => STAGES.indexOf(a.s) - STAGES.indexOf(b.s) || b.u.localeCompare(a.u);
 
-      function karte(prs) {
+      function mapView(prs) {
         if (z.projekt !== "all")
           return el(
             "div",
-            { class: prs.length < 1000 ? "gross" : "" },
-            ...STUFEN.map((s) => [s, prs.filter((p) => p.s === s)])
+            { class: prs.length < 1000 ? "large" : "" },
+            ...STAGES.map((s) => [s, prs.filter((p) => p.s === s)])
               .filter(([, l]) => l.length)
               .map(([s, l]) =>
                 el(
@@ -1760,15 +1733,15 @@
                   { class: "block" },
                   el(
                     "div",
-                    { class: "kopf" },
+                    { class: "head" },
                     el("h2", {}, t(s)),
                     el("span", { class: "num" }, l.length.toLocaleString(z.lang)),
                   ),
-                  el("div", { class: "zellen" }, ...l.sort(stufe).map((p) => zelle(p))),
+                  el("div", { class: "cells" }, ...l.sort(stage).map((p) => cell(p))),
                 ),
               ),
           );
-        const g = [...gruppen(prs, (p) => [p.r])].sort((a, b) => b[1].length - a[1].length);
+        const g = [...groupBy(prs, (p) => [p.r])].sort((a, b) => b[1].length - a[1].length);
         return el(
           "div",
           {},
@@ -1778,7 +1751,7 @@
               { class: "block" },
               el(
                 "div",
-                { class: "kopf" },
+                { class: "head" },
                 el(
                   "h2",
                   {},
@@ -1786,25 +1759,25 @@
                 ),
                 el("span", { class: "num" }, l.length.toLocaleString(z.lang)),
               ),
-              el("div", { class: "zellen" }, ...l.sort(stufe).map((p) => zelle(p))),
+              el("div", { class: "cells" }, ...l.sort(stage).map((p) => cell(p))),
             ),
           ),
         );
       }
 
-      function personen(prs) {
-        const g = gruppen(prs, (p) => [p.a]);
-        const vergeben = gruppen(d.issues.filter(passt), (i) => i.as);
-        const namen = [...new Set([...g.keys(), ...vergeben.keys()])];
-        const anz = (n) => (g.get(n)?.length || 0) + (vergeben.get(n)?.length || 0);
-        namen.sort((a, b) => (b === d.ich) - (a === d.ich) || anz(b) - anz(a));
+      function peopleView(prs) {
+        const g = groupBy(prs, (p) => [p.a]);
+        const assignedTo = groupBy(d.issues.filter(matches), (i) => i.as);
+        const names = [...new Set([...g.keys(), ...assignedTo.keys()])];
+        const countOf = (n) => (g.get(n)?.length || 0) + (assignedTo.get(n)?.length || 0);
+        names.sort((a, b) => (b === d.ich) - (a === d.ich) || countOf(b) - countOf(a));
         return el(
           "div",
           {},
-          ...namen.map((n) => {
+          ...names.map((n) => {
             const l = g.get(n) || [];
-            const is = vergeben.get(n) || [];
-            const neueste = [...l.map((x) => [x, "pull"]), ...is.map((x) => [x, "issues"])]
+            const is = assignedTo.get(n) || [];
+            const newest = [...l.map((x) => [x, "pull"]), ...is.map((x) => [x, "issues"])]
               .sort((a, b) => b[0].u.localeCompare(a[0].u))
               .slice(0, 3);
             return el(
@@ -1813,7 +1786,7 @@
               el(
                 "div",
                 {},
-                el("button", { type: "button", on: () => setze({ suche: n }) }, n),
+                el("button", { type: "button", on: () => setState({ suche: n }) }, n),
                 el("div", { class: "num" }, t("count")(l.length, is.length)),
                 z.projekt === "all"
                   ? el("div", { class: "meta" }, [...new Set([...l, ...is].map((x) => x.r))].slice(0, 4).join(", "))
@@ -1822,195 +1795,186 @@
               el(
                 "ul",
                 {},
-                ...neueste.map(([x, art]) =>
+                ...newest.map(([x, kind]) =>
                   el(
                     "li",
-                    { class: "zeile" },
-                    link(x, art, { class: "num" }, nr(x)),
-                    link(x, art, { title: x.t }, x.t),
+                    { class: "line" },
+                    link(x, kind, { class: "num" }, ref(x)),
+                    link(x, kind, { title: x.t }, x.t),
                   ),
                 ),
               ),
-              el("div", { class: "zellen" }, ...l.sort(stufe).map((p) => zelle(p)), ...is.map((i) => zelle(i, true))),
+              el("div", { class: "cells" }, ...l.sort(stage).map((p) => cell(p)), ...is.map((i) => cell(i, true))),
             );
           }),
         );
       }
 
-      const verweise = (p) => p.i.flatMap((i, n) => [n ? ", " : "", link(i, "issues", { class: "verweis" }, nr(i))]);
+      const refs = (p) => p.i.flatMap((i, n) => [n ? ", " : "", link(i, "issues", { class: "ref" }, ref(i))]);
 
       function ticket(p) {
         return el(
           "li",
-          { class: `ticket${mein(p) ? " mine" : ""}` },
-          link(p, "pull", { class: "num" }, nr(p)),
+          { class: `ticket${isMine(p) ? " mine" : ""}` },
+          link(p, "pull", { class: "num" }, ref(p)),
           link(p, "pull", {}, p.t),
-          el("span", { class: "meta" }, `${p.a}, ${alter(p.u)}`),
-          p.i.length ? el("span", { class: "meta" }, `${t("closes")} `, ...verweise(p)) : null,
+          el("span", { class: "meta" }, `${p.a}, ${age(p.u)}`),
+          p.i.length ? el("span", { class: "meta" }, `${t("closes")} `, ...refs(p)) : null,
         );
       }
 
-      // Die ersten Karten und ein Knopf für die nächsten
-      function stapel(s, l, bau, erste = BRETT_SEITE, klasse = null) {
-        const n = zeigt[s] || erste;
-        const mehr = () => {
-          zeigt[s] = n + BRETT_SEITE;
-          zeichne();
+      function pagedList(s, l, build, first = BOARD_PAGE, className = null) {
+        const n = shown[s] || first;
+        const more = () => {
+          shown[s] = n + BOARD_PAGE;
+          render();
         };
         return [
-          el("ul", { class: klasse }, ...l.slice(0, n).map(bau)),
+          el("ul", { class: className }, ...l.slice(0, n).map(build)),
           l.length > n
-            ? el(
-                "button",
-                { type: "button", id: `mehr-${s}`, on: mehr },
-                t("more")(Math.min(BRETT_SEITE, l.length - n)),
-              )
+            ? el("button", { type: "button", id: `more-${s}`, on: more }, t("more")(Math.min(BOARD_PAGE, l.length - n)))
             : null,
         ];
       }
 
-      function brett(prs) {
+      function boardView(prs) {
         return el(
           "div",
-          { class: "brett" },
-          ...STUFEN.map((s) => {
+          { class: "board" },
+          ...STAGES.map((s) => {
             const l = prs.filter((p) => p.s === s).sort((a, b) => b.u.localeCompare(a.u));
             return el(
               "section",
-              { class: `spalte ${s}` },
+              { class: `column ${s}` },
               el(
                 "div",
-                { class: "kopf" },
+                { class: "head" },
                 el("h2", {}, t(s)),
                 el("span", { class: "num" }, l.length.toLocaleString(z.lang)),
               ),
-              ...stapel(s, l, ticket),
+              ...pagedList(s, l, ticket),
             );
           }),
         );
       }
 
-      const meineIssues = () =>
-        d.issues.filter((i) => i.why.length && imProjekt(i)).sort((a, b) => (b.u || "").localeCompare(a.u || ""));
-      const prsZu = (i) => d.prs.filter((p) => p.i.some((x) => id(x) === id(i)));
+      const myIssues = () =>
+        d.issues.filter((i) => i.why.length && inProject(i)).sort((a, b) => (b.u || "").localeCompare(a.u || ""));
+      const prsOf = (i) => d.prs.filter((p) => p.i.some((x) => id(x) === id(i)));
 
-      // Nennt ein PR das Issue nur, ist das ein loser Hinweis, keine Zusage
-      const erwaehnt = (i) => d.prs.filter((p) => i.x?.includes(id(p)) && !prsZu(i).includes(p));
+      const mentions = (i) => d.prs.filter((p) => i.x?.includes(id(p)) && !prsOf(i).includes(p));
 
-      const netzPasst = ({ i, prs }) => trifft(id(i), i.t, ...i.as, ...prs.flatMap((p) => [id(p), p.t, p.a]));
-      function netzMeine() {
-        const issues = meineIssues()
-          .map((i) => ({ i, prs: [...prsZu(i), ...erwaehnt(i).filter(mein)] }))
-          .filter(netzPasst)
+      const netMatches = ({ i, prs }) => matchesSearch(id(i), i.t, ...i.as, ...prs.flatMap((p) => [id(p), p.t, p.a]));
+      function netMine() {
+        const issues = myIssues()
+          .map((i) => ({ i, prs: [...prsOf(i), ...mentions(i).filter(isMine)] }))
+          .filter(netMatches)
           .sort((a, b) => b.prs.length - a.prs.length);
-        return { issues, dazu: d.prs.filter((p) => mein(p) && passt(p)) };
+        return { issues, linked: d.prs.filter((p) => isMine(p) && matches(p)) };
       }
-      // Jeder offene PR des Projekts mit den Issues, die er schließt
-      function netzAlle() {
-        const bekannt = new Map(d.issues.map((i) => [id(i), i]));
-        const zu = new Map();
-        for (const p of d.prs.filter(imProjekt).sort((a, b) => b.u.localeCompare(a.u)))
+      function netAll() {
+        const known = new Map(d.issues.map((i) => [id(i), i]));
+        const byIssue = new Map();
+        for (const p of d.prs.filter(inProject).sort((a, b) => b.u.localeCompare(a.u)))
           for (const x of p.i) {
-            if (!zu.has(id(x))) zu.set(id(x), { i: bekannt.get(id(x)) || { ...x, as: [] }, prs: [] });
-            zu.get(id(x)).prs.push(p);
+            if (!byIssue.has(id(x))) byIssue.set(id(x), { i: known.get(id(x)) || { ...x, as: [] }, prs: [] });
+            byIssue.get(id(x)).prs.push(p);
           }
-        // Reihum: von jeder Person das Neueste, dann das Zweitneueste; sonst füllen die Fleißigsten den Anfang
-        const zahl = new Map();
-        const rang = new Map();
-        const issues = [...zu.values()].filter(netzPasst);
+        const perPerson = new Map();
+        const rank = new Map();
+        const issues = [...byIssue.values()].filter(netMatches);
         for (const x of issues) {
           const a = x.prs[0].a;
-          rang.set(x, zahl.get(a) || 0);
-          zahl.set(a, rang.get(x) + 1);
+          rank.set(x, perPerson.get(a) || 0);
+          perPerson.set(a, rank.get(x) + 1);
         }
-        return { issues: issues.sort((a, b) => rang.get(a) - rang.get(b)), dazu: [] };
+        return { issues: issues.sort((a, b) => rank.get(a) - rank.get(b)), linked: [] };
       }
 
-      function netz() {
-        const nurMeine = z.netz === "meine";
-        const { issues: treffer, dazu } = nurMeine ? netzMeine() : netzAlle();
-        const zahlen = [treffer.flatMap((x) => x.prs), treffer.flatMap((x) => x.prs.map((p) => p.a))].map(
+      function linksView() {
+        const onlyMine = z.netz === "meine";
+        const { issues: hits, linked } = onlyMine ? netMine() : netAll();
+        const numbers = [hits.flatMap((x) => x.prs), hits.flatMap((x) => x.prs.map((p) => p.a))].map(
           (l) => new Set(l).size,
         );
-        const n = nurMeine ? treffer.length : zeigt.netz || BRETT_SEITE;
-        const issues = treffer.slice(0, n);
-        if (!nurMeine) {
-          // Gleiche Person untereinander, sonst kreuzen sich die Linien
-          const folge = [...new Set(issues.map((x) => x.prs[0].a))];
-          issues.sort((a, b) => folge.indexOf(a.prs[0].a) - folge.indexOf(b.prs[0].a));
+        const n = onlyMine ? hits.length : shown.netz || BOARD_PAGE;
+        const issues = hits.slice(0, n);
+        if (!onlyMine) {
+          const order = [...new Set(issues.map((x) => x.prs[0].a))];
+          issues.sort((a, b) => order.indexOf(a.prs[0].a) - order.indexOf(b.prs[0].a));
         }
-        const prs = [...new Set([...issues.flatMap((x) => x.prs), ...dazu])];
-        const leute = [...new Set([...prs.map((p) => p.a), ...issues.flatMap((x) => x.i.as)])];
+        const prs = [...new Set([...issues.flatMap((x) => x.prs), ...linked])];
+        const people = [...new Set([...prs.map((p) => p.a), ...issues.flatMap((x) => x.i.as)])];
         const H = 40;
-        const kanten = [];
+        const edges = [];
         issues.forEach((x, a) =>
           x.prs.forEach((p) =>
-            kanten.push({
+            edges.push({
               svg: 0,
               a,
               b: prs.indexOf(p),
-              von: `i${a}`,
-              zu: `p${prs.indexOf(p)}`,
-              lose: !p.i.some((y) => id(y) === id(x.i)),
+              from: `i${a}`,
+              to: `p${prs.indexOf(p)}`,
+              loose: !p.i.some((y) => id(y) === id(x.i)),
             }),
           ),
         );
         prs.forEach((p, a) =>
-          kanten.push({ svg: 1, a, b: leute.indexOf(p.a), von: `p${a}`, zu: `l${leute.indexOf(p.a)}` }),
+          edges.push({ svg: 1, a, b: people.indexOf(p.a), from: `p${a}`, to: `l${people.indexOf(p.a)}` }),
         );
         const NS = "http://www.w3.org/2000/svg";
-        const hoehe = Math.max(issues.length, prs.length, leute.length) * H;
+        const height = Math.max(issues.length, prs.length, people.length) * H;
         const svgs = [0, 1].map((n) => {
           const s = document.createElementNS(NS, "svg");
           s.setAttribute("width", 96);
-          s.setAttribute("height", hoehe);
+          s.setAttribute("height", height);
           s.setAttribute("aria-hidden", "true");
-          for (const k of kanten.filter((e) => e.svg === n)) {
+          for (const k of edges.filter((e) => e.svg === n)) {
             const y1 = k.a * H + 16;
             const y2 = k.b * H + 16;
-            k.linie = document.createElementNS(NS, "path");
-            k.linie.setAttribute("d", `M0 ${y1}C48 ${y1} 48 ${y2} 96 ${y2}`);
-            k.linie.classList.toggle("lose", !!k.lose);
-            s.append(k.linie);
+            k.line = document.createElementNS(NS, "path");
+            k.line.setAttribute("d", `M0 ${y1}C48 ${y1} 48 ${y2} 96 ${y2}`);
+            k.line.classList.toggle("loose", !!k.loose);
+            s.append(k.line);
           }
           return s;
         });
-        const spalte = (titel, k) => el("div", {}, el("h2", {}, titel), ...k);
-        const rinne = (s) => el("div", {}, el("h2", { "aria-hidden": "true" }, "\u00a0"), s);
-        const wer = (i) => (i.as.length ? `, ${t("assignee")} ${i.as.join(", ")}` : "");
+        const column = (title, k) => el("div", {}, el("h2", {}, title), ...k);
+        const gutter = (s) => el("div", {}, el("h2", { "aria-hidden": "true" }, "\u00a0"), s);
+        const who = (i) => (i.as.length ? `, ${t("assignee")} ${i.as.join(", ")}` : "");
         const e = el(
           "div",
-          { class: "netz" },
-          spalte(
+          { class: "net" },
+          column(
             t("issues"),
             issues.map(({ i }, n) =>
               link(
                 i,
                 "issues",
-                { class: "knoten", "data-k": `i${n}`, title: `${i.t}${wer(i)}` },
-                el("span", { class: "num" }, nr(i)),
+                { class: "node", "data-k": `i${n}`, title: `${i.t}${who(i)}` },
+                el("span", { class: "num" }, ref(i)),
                 el("span", {}, i.t),
               ),
             ),
           ),
-          rinne(svgs[0]),
-          spalte(
+          gutter(svgs[0]),
+          column(
             t("prs"),
             prs.map((p, n) =>
               link(
                 p,
                 "pull",
-                { class: `knoten${mein(p) ? " mine" : ""}`, "data-k": `p${n}`, title: `${p.t}, ${t(p.s)}` },
+                { class: `node${isMine(p) ? " mine" : ""}`, "data-k": `p${n}`, title: `${p.t}, ${t(p.s)}` },
                 el("span", { class: `c ${p.s}` }),
-                el("span", { class: "num" }, nr(p)),
+                el("span", { class: "num" }, ref(p)),
                 el("span", {}, p.t),
               ),
             ),
           ),
-          rinne(svgs[1]),
-          spalte(
+          gutter(svgs[1]),
+          column(
             t("who"),
-            leute.map((n, x) =>
+            people.map((n, x) =>
               el(
                 "a",
                 {
@@ -2018,114 +1982,108 @@
                   target: "_blank",
                   rel: "noopener",
                   "data-k": `l${x}`,
-                  class: `knoten${n === d.ich ? " mine" : ""}`,
+                  class: `node${n === d.ich ? " mine" : ""}`,
                 },
                 el("span", {}, n),
               ),
             ),
           ),
         );
-        const fokus = (ev) => {
+        const focus = (ev) => {
           const k = ev.target.closest?.("[data-k]")?.dataset.k;
-          const an = new Set([k]);
-          // Issue und Person über den PR hinweg verbinden, PR nur zu seinen Nachbarn
-          for (const kante of kanten) if (kante.von === k || kante.zu === k) an.add(kante.von).add(kante.zu);
+          const on = new Set([k]);
+          for (const edge of edges) if (edge.from === k || edge.to === k) on.add(edge.from).add(edge.to);
           if (k && k[0] !== "p")
-            for (const kante of kanten)
-              for (const p of [kante.von, kante.zu])
-                if (p[0] === "p" && an.has(p))
-                  if (kante.von === p ? k[0] === "i" : k[0] === "l") an.add(kante.von).add(kante.zu);
-          e.classList.toggle("fokus", !!k);
-          e.querySelectorAll(".knoten").forEach((x) => x.classList.toggle("an", an.has(x.dataset.k)));
-          kanten.forEach((x) => x.linie.classList.toggle("an", an.has(x.von) && an.has(x.zu)));
+            for (const edge of edges)
+              for (const p of [edge.from, edge.to])
+                if (p[0] === "p" && on.has(p))
+                  if (edge.from === p ? k[0] === "i" : k[0] === "l") on.add(edge.from).add(edge.to);
+          e.classList.toggle("focus", !!k);
+          e.querySelectorAll(".node").forEach((x) => x.classList.toggle("on", on.has(x.dataset.k)));
+          edges.forEach((x) => x.line.classList.toggle("on", on.has(x.from) && on.has(x.to)));
         };
-        for (const art of ["pointerover", "focusin", "pointerleave"]) e.addEventListener(art, fokus);
+        for (const kind of ["pointerover", "focusin", "pointerleave"]) e.addEventListener(kind, focus);
         return el(
           "div",
           {},
-          titel(
-            nurMeine
+          title(
+            onlyMine
               ? t("headLinks")(issues.filter((x) => x.prs.length).length, issues.length)
-              : t("headNet")(...zahlen),
+              : t("headNet")(...numbers),
             el(
               "button",
               {
                 type: "button",
-                id: "netz-meine",
-                class: "nur-meine",
-                "aria-pressed": String(nurMeine),
-                on: () => setze({ netz: nurMeine ? "alle" : "meine" }),
+                id: "net-mine",
+                class: "only-mine",
+                "aria-pressed": String(onlyMine),
+                on: () => setState({ netz: onlyMine ? "alle" : "meine" }),
               },
               t("onlyMine"),
             ),
           ),
-          el(
-            "p",
-            { class: "meta hinweis" },
-            t(nurMeine ? "netMine" : treffer.length || z.suche ? "netAll" : "netNone"),
-          ),
+          el("p", { class: "meta hint" }, t(onlyMine ? "netMine" : hits.length || z.suche ? "netAll" : "netNone")),
           prs.length || issues.length
-            ? el("div", { class: "netzrahmen", tabindex: "0", role: "group", "aria-label": t("links") }, e)
+            ? el("div", { class: "net-frame", tabindex: "0", role: "group", "aria-label": t("links") }, e)
             : z.suche
               ? el("p", { class: "meta" }, t("none"))
               : null,
-          treffer.length > n
+          hits.length > n
             ? el(
                 "button",
                 {
                   type: "button",
-                  id: "netz-mehr",
+                  id: "net-more",
                   on: () => {
-                    zeigt.netz = n + BRETT_SEITE;
-                    zeichne();
+                    shown.netz = n + BOARD_PAGE;
+                    render();
                   },
                 },
-                t("more")(Math.min(BRETT_SEITE, treffer.length - n)),
+                t("more")(Math.min(BOARD_PAGE, hits.length - n)),
               )
             : null,
         );
       }
 
-      // Offene PRs anderer, die dieselben Dateien ändern wie mein PR; die Dateien stehen erst im Aufklapper
-      function ueberschneidung(p) {
-        const roh = d.nachbarn?.[id(p)];
-        const l = (Array.isArray(roh) ? roh : [])
+      function overlap(p) {
+        const raw = d.nachbarn?.[id(p)];
+        const l = (Array.isArray(raw) ? raw : [])
           .map((x) => ({ ...x, pr: d.prs.find((q) => id(q) === x.id) }))
           .filter((x) => x.pr);
         if (!l.length) return null;
-        const kasten = el(
+        const box = el(
           "details",
-          { class: "meta nachbarn", open: aufgeklappt.has(id(p)) && "" },
-          el("summary", { id: `gleich-${id(p)}` }, t("overlap")(l.length)),
+          { class: "meta neighbors", open: expanded.has(id(p)) && "" },
+          el("summary", { id: `same-${id(p)}` }, t("overlap")(l.length)),
           el(
             "ul",
             {},
-            ...l.map(({ pr, n, dateien = [] }) =>
+            ...l.map(({ pr, n, dateien: files = [] }) =>
               el(
                 "li",
                 {},
-                el("div", { class: "zitat", title: pr.t }, link(pr, "pull", { class: "verweis" }, id(pr)), ` ${pr.t}`),
+                el("div", { class: "quote", title: pr.t }, link(pr, "pull", { class: "ref" }, id(pr)), ` ${pr.t}`),
                 el(
                   "div",
                   {},
-                  `${pr.a}, ${klein(craftZu(pr) ? t("stands")[craftZu(pr).k] : t(pr.s))}, `,
-                  t("sharedFiles")(Math.max(n || 0, dateien.length)),
+                  `${pr.a}, ${lower(craftOf(pr) ? t("stands")[craftOf(pr).k] : t(pr.s))}, `,
+                  t("sharedFiles")(Math.max(n || 0, files.length)),
                 ),
                 el(
                   "ul",
-                  { class: "dateien" },
-                  ...dateien.map((f) => el("li", {}, f)),
-                  n > dateien.length ? el("li", {}, t("filesMore")(n - dateien.length)) : null,
+                  { class: "files" },
+                  ...files.map((f) => el("li", {}, f)),
+                  n > files.length ? el("li", {}, t("filesMore")(n - files.length)) : null,
                 ),
               ),
             ),
           ),
         );
-        kasten.addEventListener("toggle", () => aufgeklappt[kasten.open ? "add" : "delete"](id(p)));
-        return kasten;
+        box.addEventListener("toggle", () => expanded[box.open ? "add" : "delete"](id(p)));
+        return box;
       }
 
-      const prZeile = (p) =>
+      const prRow = (p) =>
         el(
           "li",
           {},
@@ -2134,24 +2092,23 @@
           el(
             "span",
             { class: "meta" },
-            amZug(p) ? el("b", {}, `${t("turn")[amZug(p)]}: `) : null,
-            `${craftZu(p) ? craftText(craftZu(p)) : t(p.s)}, ${alter(p.u)}`,
+            whoseTurn(p) ? el("b", {}, `${t("turn")[whoseTurn(p)]}: `) : null,
+            `${craftOf(p) ? craftText(craftOf(p)) : t(p.s)}, ${age(p.u)}`,
             p.rev.length ? `. ${t("reviewed")} ${[...new Set(p.rev)].join(", ")}` : null,
           ),
-          ueberschneidung(p),
+          overlap(p),
         );
 
-      // Was schon oben als Punkt steht, kommt hier nicht noch einmal
-      function weiteres() {
-        const oben = new Set(d.punkte.map(id));
-        const offen = d.meine.filter((p) => STUFEN.includes(p.s) && !oben.has(id(p)));
-        const fertig = d.meine.filter((p) => !STUFEN.includes(p.s));
-        const issues = meineIssues().filter((i) => !oben.has(id(i)));
+      function restView() {
+        const above = new Set(d.punkte.map(id));
+        const openOnes = d.meine.filter((p) => STAGES.includes(p.s) && !above.has(id(p)));
+        const finished = d.meine.filter((p) => !STAGES.includes(p.s));
+        const issues = myIssues().filter((i) => !above.has(id(i)));
         const issue = (i) => {
-          const prs = prsZu(i);
-          const lose = erwaehnt(i);
-          const nenne = (l) => l.flatMap((p, n) => [n ? ", " : "", link(p, "pull", {}, id(p)), ` ${t("by")} ${p.a}`]);
-          const rest = lose.length > 5 ? ` +${lose.length - 5}` : "";
+          const prs = prsOf(i);
+          const loose = mentions(i);
+          const mention = (l) => l.flatMap((p, n) => [n ? ", " : "", link(p, "pull", {}, id(p)), ` ${t("by")} ${p.a}`]);
+          const rest = loose.length > 5 ? ` +${loose.length - 5}` : "";
           return el(
             "li",
             {},
@@ -2159,92 +2116,95 @@
             link(i, "issues", {}, i.t),
             el("span", { class: "meta" }, i.why.map(t).join(", ")),
             i.as.length ? el("span", { class: "meta" }, `${t("assignee")} ${i.as.join(", ")}`) : null,
-            prs.length ? el("span", { class: "meta" }, ...nenne(prs)) : null,
-            lose.length
-              ? el("span", { class: "meta" }, `${t("mentionedIn")} `, ...nenne(lose.slice(0, 5)), rest)
+            prs.length ? el("span", { class: "meta" }, ...mention(prs)) : null,
+            loose.length
+              ? el("span", { class: "meta" }, `${t("mentionedIn")} `, ...mention(loose.slice(0, 5)), rest)
               : null,
-            prs.length || lose.length ? null : el("span", { class: "meta" }, t("nobody")),
+            prs.length || loose.length ? null : el("span", { class: "meta" }, t("nobody")),
           );
         };
-        const teil = (name, k, l, f) =>
+        const part = (name, k, l, f) =>
           l.length
             ? el(
                 "section",
-                { class: "liste" },
-                el("div", { class: "kopf" }, el("h2", {}, name), el("span", { class: "num" }, String(l.length))),
-                ...stapel(k, l, f, 6),
+                { class: "list" },
+                el("div", { class: "head" }, el("h2", {}, name), el("span", { class: "num" }, String(l.length))),
+                ...pagedList(k, l, f, 6),
               )
             : null;
-        const links = [teil(t("restPrs"), "offen", offen, prZeile), teil(t("done"), "fertig", fertig, prZeile)];
+        const links = [part(t("restPrs"), "open", openOnes, prRow), part(t("done"), "done", finished, prRow)];
         return el(
           "div",
-          { class: "zwei" },
-          teil(t("restIssues"), "issues", issues, issue),
-          links.some(Boolean) ? el("div", { class: "gruppe" }, ...links) : null,
+          { class: "two" },
+          part(t("restIssues"), "issues", issues, issue),
+          links.some(Boolean) ? el("div", { class: "group" }, ...links) : null,
         );
       }
 
-      // Spurfarben wie in einer DAW: sie benennen die Spur, den Stand zeigt die Füllung
-      const SPUREN = ["#ff8061", "#ffb445", "#e8d84f", "#8ed85f", "#46cfae", "#5cb8ff", "#9aa6ff", "#f089c6"];
-      const wahl = { soundcraft: null, loopcraft: null, paket: null, frei: false, stand: "reviewable", fehler: "open" };
-      const zahl = (l, s) => l.filter((x) => x.s === s).length;
-      const titel = (text, ...mehr) => el("div", { class: "titel" }, el("h1", {}, text), ...mehr.filter(Boolean));
-      // „[Bug Report] [SoundCraft] “ vor dem eigentlichen Titel
-      const ohneKopf = (s) => s.replace(/^(\[(bug report|[a-z]+craft)\]\s*)+/i, "");
-      // Hauptwörter am Anfang bleiben groß
-      const klein = (w) => (/^(CI|Entwurf|Prüfungen|Änderung)\b/.test(w) ? w : w[0].toLowerCase() + w.slice(1));
-      const quelle = (href, text) =>
+      const LANES = ["#ff8061", "#ffb445", "#e8d84f", "#8ed85f", "#46cfae", "#5cb8ff", "#9aa6ff", "#f089c6"];
+      const selected = {
+        soundcraft: null,
+        loopcraft: null,
+        package: null,
+        free: false,
+        state: "reviewable",
+        bug: "open",
+      };
+      const countState = (l, s) => l.filter((x) => x.s === s).length;
+      const title = (text, ...more) => el("div", { class: "title" }, el("h1", {}, text), ...more.filter(Boolean));
+      const stripTags = (s) => s.replace(/^(\[(bug report|[a-z]+craft)\]\s*)+/i, "");
+      const lower = (w) => (/^(CI|Entwurf|Prüfungen|Änderung)\b/.test(w) ? w : w[0].toLowerCase() + w.slice(1));
+      const sourceLink = (href, text) =>
         el("a", { href, target: "_blank", rel: "noopener", style: "text-decoration: underline" }, text);
 
-      function waehle(neu, fokus) {
-        Object.assign(wahl, neu);
-        zeichne();
-        $(fokus)?.focus({ preventScroll: true });
-        document.querySelector(".gezielt")?.scrollIntoView({
+      function select(fresh, focus) {
+        Object.assign(selected, fresh);
+        render();
+        $(focus)?.focus({ preventScroll: true });
+        document.querySelector(".targeted")?.scrollIntoView({
           block: "nearest",
           behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
         });
       }
 
-      const ausId = (k) => ({ r: k.split("#")[0], n: k.split("#")[1] });
-      const issueZu = (p) => p.links?.find((x) => !x.pr);
-      // Ohne Issue führt der Titel zum PR, ohne beides zum Plan
-      const zielZu = (p) => {
-        const x = issueZu(p) || p.links?.[0];
-        return x ? url(ausId(x.id), x.pr ? "pull" : "issues") : p.url;
+      const fromId = (k) => ({ r: k.split("#")[0], n: k.split("#")[1] });
+      const issueOf = (p) => p.links?.find((x) => !x.pr);
+      const targetOf = (p) => {
+        const x = issueOf(p) || p.links?.[0];
+        return x ? url(fromId(x.id), x.pr ? "pull" : "issues") : p.url;
       };
 
-      function paket(p) {
-        const wer = p.prs.flatMap((x, n) => [
+      function packageRow(p) {
+        const who = p.prs.flatMap((x, n) => [
           n ? ", " : "",
-          link(ausId(x.id), "pull", { class: "verweis" }, `#${ausId(x.id).n}`),
+          link(fromId(x.id), "pull", { class: "ref" }, `#${fromId(x.id).n}`),
           x.a ? ` ${t("by")} ${x.a}` : "",
         ]);
-        const zeilen = (p.links || [])
+        const rows = (p.links || [])
           .filter((x) => !p.prs.some((y) => y.id === x.id))
           .map((x) =>
             el(
               "li",
               {},
               link(
-                ausId(x.id),
+                fromId(x.id),
                 x.pr ? "pull" : "issues",
-                { class: "verweis" },
-                `${x.pr ? "PR" : "Issue"} #${ausId(x.id).n}`,
+                { class: "ref" },
+                `${x.pr ? "PR" : "Issue"} #${fromId(x.id).n}`,
               ),
               ` ${x.t}`,
-              x.s === "open" ? null : ` (${klein(t(x.s))})`,
+              x.s === "open" ? null : ` (${lower(t(x.s))})`,
             ),
           );
-        const rest = zeilen.splice(3);
+        const rest = rows.splice(3);
         return el(
           "li",
-          { class: wahl.paket === p.nr ? "gezielt" : null },
+          { class: selected.package === p.nr ? "targeted" : null },
           el(
             "a",
             {
-              class: `clip ${p.s}${p.mein ? " mein" : ""}`,
-              href: zielZu(p),
+              class: `clip ${p.s}${p.mein ? " own" : ""}`,
+              href: targetOf(p),
               target: "_blank",
               rel: "noopener",
               tabindex: "-1",
@@ -2255,74 +2215,74 @@
           el(
             "div",
             {},
-            el("a", { href: zielZu(p), target: "_blank", rel: "noopener", title: p.text }, p.t),
-            el("div", { class: "meta" }, t(`s${p.s}`), wer.length ? ": " : null, ...wer),
-            zeilen.length ? el("ul", { class: "meta" }, ...zeilen) : null,
+            el("a", { href: targetOf(p), target: "_blank", rel: "noopener", title: p.text }, p.t),
+            el("div", { class: "meta" }, t(`s${p.s}`), who.length ? ": " : null, ...who),
+            rows.length ? el("ul", { class: "meta" }, ...rows) : null,
             rest.length
               ? el("details", { class: "meta" }, el("summary", {}, t("more")(rest.length)), el("ul", {}, ...rest))
               : null,
-            issueZu(p)
+            issueOf(p)
               ? null
               : el(
                   "div",
                   { class: "meta" },
                   `${t("noIssue")} `,
-                  el("a", { class: "verweis", href: p.url, target: "_blank", rel: "noopener" }, t("inPlan")),
+                  el("a", { class: "ref", href: p.url, target: "_blank", rel: "noopener" }, t("inPlan")),
                 ),
           ),
         );
       }
 
-      const haken = (art, name, text) =>
-        el("li", {}, el("span", { class: `haken${art}`, role: "img", "aria-label": name }), el("span", {}, text));
+      const checkItem = (kind, name, text) =>
+        el("li", {}, el("span", { class: `check${kind}`, role: "img", "aria-label": name }), el("span", {}, text));
 
-      const strecke = (name, stil, text, marke, tip) =>
+      const rangeBar = (name, style, text, marker, tip) =>
         el(
           "div",
-          { class: "strecke", style: stil, title: tip },
+          { class: "range", style, title: tip },
           el("h3", {}, name),
           el(
             "div",
-            { class: "schiene", "aria-hidden": "true" },
-            el("div", { class: "fuellung" }),
-            marke ? el("span", { class: "marke" }) : null,
+            { class: "rail", "aria-hidden": "true" },
+            el("div", { class: "fill" }),
+            marker ? el("span", { class: "marker" }) : null,
           ),
           el("span", { class: "num" }, text),
         );
-      function stunden(h) {
-        const bis = (k) => h[k].replaceAll(",", "").split(/[–-]/).map(Number);
-        const da = [
+      function hourBars(h) {
+        const bounds = (k) => h[k].replaceAll(",", "").split(/[–-]/).map(Number);
+        const present = [
           ["alpha", "alpha"],
           ["beta", "beta"],
           ["full parity", "parity"],
         ].filter(([k]) => h[k]);
-        const max = Math.max(1, ...da.flatMap(([k]) => bis(k)));
-        return da.map(([k, stufe]) => {
-          const [von, zu = von] = bis(k);
-          return strecke(
-            t(stufe),
-            `--f:var(--text2);--a:${(100 * von) / max}%;--b:${(100 * zu) / max}%`,
+        const max = Math.max(1, ...present.flatMap(([k]) => bounds(k)));
+        return present.map(([k, stage]) => {
+          const [from, to = from] = bounds(k);
+          return rangeBar(
+            t(stage),
+            `--f:var(--text2);--a:${(100 * from) / max}%;--b:${(100 * to) / max}%`,
             t("hours")(h[k]),
           );
         });
       }
 
-      function weg(r) {
-        const { bereit, beta, tor } = r.danach;
+      function outlook(r) {
+        const { bereit: ready, beta, tor: gate } = r.danach;
         return el(
           "div",
-          { class: "weg" },
+          { class: "outlook" },
           el(
             "section",
             {},
             el("h3", {}, t("effort")),
-            ...stunden(r.danach.stunden),
-            bereit ? el("h3", { style: "margin-top: 24px" }, t("maturity")) : null,
-            bereit
-              ? strecke(
+            ...hourBars(r.danach.stunden),
+            ready ? el("h3", { style: "margin-top: 24px" }, t("maturity")) : null,
+            ready
+              ? rangeBar(
                   "SoundCraft",
-                  `--f:var(--text);--a:${bereit}%;--b:${bereit}%;--m:${beta || 100}%`,
-                  t("readyNow")(bereit, beta),
+                  `--f:var(--text);--a:${ready}%;--b:${ready}%;--m:${beta || 100}%`,
+                  t("readyNow")(ready, beta),
                   beta,
                 )
               : null,
@@ -2330,13 +2290,13 @@
           el(
             "section",
             {},
-            el("h3", {}, t("gate")(tor.filter((x) => x.s === "yes").length, tor.length)),
+            el("h3", {}, t("gate")(gate.filter((x) => x.s === "yes").length, gate.length)),
             el(
               "ul",
-              { class: "pruef", style: "margin-top: 8px" },
-              ...tor.map((x) =>
-                haken(
-                  { yes: " ja", partial: " halb", unverified: " halb" }[x.s] || "",
+              { class: "checks", style: "margin-top: 8px" },
+              ...gate.map((x) =>
+                checkItem(
+                  { yes: " yes", partial: " half", unverified: " half" }[x.s] || "",
                   t({ yes: "sdone", no: "sopen" }[x.s] || "sdoing"),
                   x.t,
                 ),
@@ -2346,102 +2306,99 @@
         );
       }
 
-      // Die meisten Craft-Repos führen dieselben zwei Tabellen in ihrer ROADMAP.md
-      function roadmapZahlen(r) {
-        const balken = (x, text) => strecke(x.t, `--f:var(--done);--a:${x.p}%;--b:${x.p}%`, text, false, x.x);
-        const teil = (kopf, l) => (l.length ? el("section", { class: "breit" }, el("h2", {}, kopf), ...l) : null);
-        const h = stunden(r.stunden);
+      function roadmapNumbers(r) {
+        const bar = (x, text) => rangeBar(x.t, `--f:var(--done);--a:${x.p}%;--b:${x.p}%`, text, false, x.x);
+        const part = (head, l) => (l.length ? el("section", { class: "wide" }, el("h2", {}, head), ...l) : null);
+        const h = hourBars(r.stunden);
         return el(
           "div",
           {},
-          el("h1", {}, t("headZahlen")(name(z.projekt), r.bereit)),
+          el("h1", {}, t("headNumbers")(name(z.projekt), r.bereit)),
           el(
             "div",
-            { class: "zwei" },
-            teil(
+            { class: "two" },
+            part(
               t("areas"),
-              r.bereiche.map((x) => balken(x, t("areaHours")(x.p, x.h))),
+              r.bereiche.map((x) => bar(x, t("areaHours")(x.p, x.h))),
             ),
             el(
               "div",
-              { class: "gruppe" },
-              teil(
+              { class: "group" },
+              part(
                 t("numbers"),
-                r.zahlen.map((x) => balken(x, `${x.p} %`)),
+                r.zahlen.map((x) => bar(x, `${x.p} %`)),
               ),
               h.length ? el("section", {}, el("h2", {}, t("effort")), ...h) : null,
             ),
           ),
           el(
             "p",
-            { class: "meta fussnote" },
-            t("basisZahlen"),
+            { class: "meta footnote" },
+            t("basisNumbers"),
             " ",
-            quelle(`https://github.com/${d.org}/${z.projekt}/blob/HEAD/ROADMAP.md`, "ROADMAP.md"),
+            sourceLink(`https://github.com/${d.org}/${z.projekt}/blob/HEAD/ROADMAP.md`, "ROADMAP.md"),
           ),
         );
       }
 
-      // Tabellen für das Issue, immer englisch wie alles auf GitHub
-      function fehlerText(l) {
-        const tabelle = (kopf, spalten, zeilen) =>
-          zeilen.length
-            ? [`## ${kopf}`, "", `| ${spalten.join(" | ")} |`, `|${"---|".repeat(spalten.length)}`, ...zeilen, ""]
+      function bugsText(l) {
+        const table = (head, columns, rows) =>
+          rows.length
+            ? [`## ${head}`, "", `| ${columns.join(" | ")} |`, `|${"---|".repeat(columns.length)}`, ...rows, ""]
             : [];
-        const von = (...s) => l.filter((f) => s.includes(f.s));
+        const from = (...s) => l.filter((f) => s.includes(f.s));
         const pr = (p) => `#${p.n}${p.entwurf ? " (draft)" : ""}`;
-        const zeile = (f, ende) => `| #${f.n} | ${f.t} | ${f.grad} | ${ende} |`;
-        const zu = von("closed").map((f) => `#${f.n}`);
+        const row = (f, lastCell) => `| #${f.n} | ${f.t} | ${f.grad} | ${lastCell} |`;
+        const to = from("closed").map((f) => `#${f.n}`);
         return [
-          ...tabelle(
+          ...table(
             "Free",
             ["Issue", "Bug", "Severity", "What is left"],
-            von("open", "claimed").map((f) =>
-              zeile(f, f.wer ? `maybe taken by ${f.wer.a}${f.wer.zeit ? `, ${f.wer.zeit.slice(0, 10)}` : ""}` : f.text),
+            from("open", "claimed").map((f) =>
+              row(f, f.wer ? `maybe taken by ${f.wer.a}${f.wer.zeit ? `, ${f.wer.zeit.slice(0, 10)}` : ""}` : f.text),
             ),
           ),
-          ...tabelle(
+          ...table(
             "Has an open PR",
             ["Issue", "Bug", "Severity", "PR"],
-            // Die Anmerkung aus dem Issue bleibt, solange sie alle offenen PRs nennt
-            von("doing").map((f) =>
-              zeile(f, f.prs.every((p) => new RegExp(`#${p.n}\\b`).test(f.text)) ? f.text : f.prs.map(pr).join(", ")),
+            from("doing").map((f) =>
+              row(f, f.prs.every((p) => new RegExp(`#${p.n}\\b`).test(f.text)) ? f.text : f.prs.map(pr).join(", ")),
             ),
           ),
-          ...tabelle(
+          ...table(
             "Looks fixed on `main`, please close or retest",
             ["Issue", "Why"],
-            von("fixed").map((f) => `| #${f.n} | ${f.text} |`),
+            from("fixed").map((f) => `| #${f.n} | ${f.text} |`),
           ),
-          ...(zu.length ? [`**Closed:** ${zu.join(", ")}`, ""] : []),
+          ...(to.length ? [`**Closed:** ${to.join(", ")}`, ""] : []),
         ].join("\n");
       }
 
-      const fehlerRef = (n) => ({ r: "soundcraft", n });
-      const nachGrad = (a, b) => GRADE.indexOf(a.grad) - GRADE.indexOf(b.grad) || a.n - b.n;
-      const fehlerZeile = (f) =>
+      const bugRef = (n) => ({ r: "soundcraft", n });
+      const bySeverity = (a, b) => GRADES.indexOf(a.grad) - GRADES.indexOf(b.grad) || a.n - b.n;
+      const bugRow = (f) =>
         el(
           "li",
           {},
           el(
             "span",
-            { class: `clip ${FEHLER[f.s]}`, style: `--f:var(--${FEHLER[f.s]})`, "aria-hidden": "true" },
+            { class: `clip ${BUG_COLOR[f.s]}`, style: `--f:var(--${BUG_COLOR[f.s]})`, "aria-hidden": "true" },
             String(f.n),
           ),
           el(
             "div",
             {},
-            link(fehlerRef(f.n), "issues", {}, ohneKopf(f.t)),
+            link(bugRef(f.n), "issues", {}, stripTags(f.t)),
             el(
               "div",
               { class: "meta" },
-              [t("grades")[f.grad], f.wer && `${f.wer.a}${f.wer.zeit ? `, ${alter(f.wer.zeit)}` : ""}`]
+              [t("grades")[f.grad], f.wer && `${f.wer.a}${f.wer.zeit ? `, ${age(f.wer.zeit)}` : ""}`]
                 .filter(Boolean)
                 .join(", "),
               ...f.prs.flatMap((p, i) => [
                 i ? ", " : ": ",
-                link({ r: p.r, n: p.n }, "pull", { class: "verweis" }, `#${p.n}`),
-                `${p.a ? ` ${t("by")} ${p.a}` : ""}${p.entwurf ? ` (${klein(t("draft"))})` : ""}`,
+                link({ r: p.r, n: p.n }, "pull", { class: "ref" }, `#${p.n}`),
+                `${p.a ? ` ${t("by")} ${p.a}` : ""}${p.entwurf ? ` (${lower(t("draft"))})` : ""}`,
               ]),
             ),
             ["open", "claimed", "fixed"].includes(f.s)
@@ -2450,109 +2407,107 @@
           ),
         );
 
-      function fehlerliste(r) {
-        const l = r.fehler.filter((f) => f.s === wahl.fehler).sort(nachGrad);
-        const kopie = el("button", { type: "button", id: "fehler-kopie", class: "nur-meine" }, t("copyBugs"));
-        const meldung = el("span", { class: "meta", role: "status" });
-        kopie.addEventListener("click", async () => {
-          const ok = await navigator.clipboard.writeText(fehlerText(r.fehler)).then(
+      function bugList(r) {
+        const l = r.fehler.filter((f) => f.s === selected.bug).sort(bySeverity);
+        const copy = el("button", { type: "button", id: "bugs-copy", class: "only-mine" }, t("copyBugs"));
+        const message = el("span", { class: "meta", role: "status" });
+        copy.addEventListener("click", async () => {
+          const ok = await navigator.clipboard.writeText(bugsText(r.fehler)).then(
             () => true,
             () => false,
           );
-          meldung.textContent = t(ok ? "copied" : "copyFail");
+          message.textContent = t(ok ? "copied" : "copyFail");
         });
         return el(
           "section",
-          { id: "fehlerliste" },
-          el("h2", { class: "abschnitt" }, t("bugs")),
+          { id: "bug-list" },
+          el("h2", { class: "section-head" }, t("bugs")),
           el(
             "p",
             { class: "meta" },
             t("bugsNote"),
             " ",
-            quelle(url(fehlerRef(r.fehlerliste), "issues"), `#${r.fehlerliste}`),
+            sourceLink(url(bugRef(r.fehlerliste), "issues"), `#${r.fehlerliste}`),
           ),
           el(
             "div",
-            { class: "leiste", style: "margin: 16px 0" },
-            ...Object.keys(FEHLER).map((s) =>
+            { class: "toolbar", style: "margin: 16px 0" },
+            ...Object.keys(BUG_COLOR).map((s) =>
               el(
                 "button",
                 {
                   type: "button",
-                  id: `fehler-${s}`,
-                  "aria-pressed": String(wahl.fehler === s),
-                  on: () => waehle({ fehler: s }, `fehler-${s}`),
+                  id: `bug-${s}`,
+                  "aria-pressed": String(selected.bug === s),
+                  on: () => select({ bug: s }, `bug-${s}`),
                 },
                 t("bugStates")[s],
-                el("span", { class: "num" }, String(zahl(r.fehler, s))),
+                el("span", { class: "num" }, String(countState(r.fehler, s))),
               ),
             ),
           ),
-          l.length
-            ? el("ul", { class: "pakete fehler" }, ...l.map(fehlerZeile))
-            : el("p", { class: "meta" }, t("none")),
-          el("div", { style: "display: flex; gap: 12px; align-items: center; margin-top: 16px" }, kopie, meldung),
+          l.length ? el("ul", { class: "packages bugs" }, ...l.map(bugRow)) : el("p", { class: "meta" }, t("none")),
+          el("div", { style: "display: flex; gap: 12px; align-items: center; margin-top: 16px" }, copy, message),
         );
       }
 
       function roadmapSc(r) {
-        const alle = r.schritte.flatMap((s) => s.pakete);
-        const pruef = r.schritte.flatMap((s) => s.pruef);
-        const ja = (l) => l.filter((c) => c.ok).length;
-        const schritt = (s) => t("steps8")?.[s.nr - 1] || s.t;
-        const freie = alle.filter((p) => p.frei);
-        const farbe = (s) => `--f:${SPUREN[(s.nr - 1) % SPUREN.length]}`;
-        const breite = Math.max(...r.schritte.map((s) => s.pakete.length));
-        const s = r.schritte.find((x) => x.nr === wahl.soundcraft) || r.schritte[0];
+        const all = r.schritte.flatMap((s) => s.pakete);
+        const checks = r.schritte.flatMap((s) => s.pruef);
+        const passed = (l) => l.filter((c) => c.ok).length;
+        const stepName = (s) => t("steps8")?.[s.nr - 1] || s.t;
+        const freeItems = all.filter((p) => p.frei);
+        const color = (s) => `--f:${LANES[(s.nr - 1) % LANES.length]}`;
+        const width = Math.max(...r.schritte.map((s) => s.pakete.length));
+        const s = r.schritte.find((x) => x.nr === selected.soundcraft) || r.schritte[0];
         return el(
           "div",
           {},
-          titel(
-            t("headSc")(zahl(alle, "done"), alle.length, ja(pruef), pruef.length),
-            freie.length &&
+          title(
+            t("headSc")(countState(all, "done"), all.length, passed(checks), checks.length),
+            freeItems.length &&
               el(
                 "button",
                 {
                   type: "button",
-                  id: "frei",
-                  class: "nur-meine",
-                  "aria-pressed": String(wahl.frei),
-                  on: () => waehle({ frei: !wahl.frei, paket: null }, "frei"),
+                  id: "free",
+                  class: "only-mine",
+                  "aria-pressed": String(selected.free),
+                  on: () => select({ free: !selected.free, package: null }, "free"),
                 },
-                t("free")(freie.length),
+                t("free")(freeItems.length),
               ),
             r.fehler?.length &&
               el(
                 "button",
                 {
                   type: "button",
-                  class: "nur-meine",
-                  on: () => $("fehlerliste").scrollIntoView({ block: "start" }),
+                  class: "only-mine",
+                  on: () => $("bug-list").scrollIntoView({ block: "start" }),
                 },
                 t("bugs"),
               ),
           ),
           el(
             "div",
-            { class: `arrangement${wahl.frei ? " nur-frei" : ""}` },
+            { class: `arrangement${selected.free ? " only-free" : ""}` },
             el(
               "div",
-              { class: "spur master" },
+              { class: "lane master" },
               el(
                 "div",
-                { class: "links" },
+                { class: "lane-name" },
                 el("h2", {}, t("phase1")),
-                el("strong", {}, `${Math.round((100 * zahl(alle, "done")) / alle.length)} %`),
+                el("strong", {}, `${Math.round((100 * countState(all, "done")) / all.length)} %`),
               ),
               el(
                 "div",
-                { class: "balken" },
-                ...RANG.map((k) =>
+                { class: "bar" },
+                ...ORDER.map((k) =>
                   el(
                     "span",
-                    { class: `clip ${k}`, style: `--n:${zahl(alle, k)}` },
-                    `${zahl(alle, k)} ${klein(t(`s${k}`))}`,
+                    { class: `clip ${k}`, style: `--n:${countState(all, k)}` },
+                    `${countState(all, k)} ${lower(t(`s${k}`))}`,
                   ),
                 ),
               ),
@@ -2560,42 +2515,40 @@
             ...r.schritte.map((x) =>
               el(
                 "div",
-                { class: `spur${x === s ? " an" : ""}`, style: farbe(x) },
+                { class: `lane${x === s ? " on" : ""}`, style: color(x) },
                 el(
                   "button",
                   {
                     type: "button",
-                    id: `spur-${x.nr}`,
+                    id: `lane-${x.nr}`,
                     "aria-pressed": String(x === s),
-                    on: () => waehle({ soundcraft: x.nr, paket: null, frei: false }, `spur-${x.nr}`),
+                    on: () => select({ soundcraft: x.nr, package: null, free: false }, `lane-${x.nr}`),
                   },
-                  el("h3", {}, `${x.nr}  ${schritt(x)}`),
+                  el("h3", {}, `${x.nr}  ${stepName(x)}`),
                   el(
                     "span",
-                    { class: "num", title: t("ofDone")(zahl(x.pakete, "done"), x.pakete.length) },
-                    `${zahl(x.pakete, "done")}/${x.pakete.length}`,
+                    { class: "num", title: t("ofDone")(countState(x.pakete, "done"), x.pakete.length) },
+                    `${countState(x.pakete, "done")}/${x.pakete.length}`,
                   ),
                 ),
                 el(
                   "div",
-                  { class: "raster", style: `--n:${breite}` },
+                  { class: "grid", style: `--n:${width}` },
                   ...x.pakete.map((p) =>
                     el(
                       "a",
                       {
-                        href: zielZu(p),
+                        href: targetOf(p),
                         target: "_blank",
                         rel: "noopener",
-                        // Die Tastatur geht über den Spurkopf, sonst wären es 107 Stopps
                         tabindex: "-1",
-                        class: `clip ${p.s}${p.mein ? " mein" : ""}${p.frei ? " frei" : ""}`,
+                        class: `clip ${p.s}${p.mein ? " own" : ""}${p.frei ? " free" : ""}`,
                         title: `${p.nr} ${p.t}\n${t(`s${p.s}`)}`,
                         "aria-label": `${p.nr} ${p.t}, ${t(`s${p.s}`)}`,
-                        // Klick zeigt das Paket, Strg- oder Mittelklick öffnet gleich das Issue
                         on: (ev) => {
                           if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
                           ev.preventDefault();
-                          waehle({ soundcraft: x.nr, paket: p.nr, frei: false });
+                          select({ soundcraft: x.nr, package: p.nr, free: false });
                         },
                       },
                       p.nr,
@@ -2608,59 +2561,59 @@
           el("p", { class: "meta", style: "margin-top: 12px" }, t("ring")),
           el(
             "section",
-            { class: "detail", style: farbe(s) },
+            { class: "detail", style: color(s) },
             el(
               "div",
-              { class: "kopf" },
-              el("h2", {}, `${s.nr}  ${schritt(s)}`),
-              el("span", { class: "num" }, t("ofDone")(zahl(s.pakete, "done"), s.pakete.length)),
-              el("span", { class: "num" }, t("ofChecks")(ja(s.pruef), s.pruef.length)),
+              { class: "head" },
+              el("h2", {}, `${s.nr}  ${stepName(s)}`),
+              el("span", { class: "num" }, t("ofDone")(countState(s.pakete, "done"), s.pakete.length)),
+              el("span", { class: "num" }, t("ofChecks")(passed(s.pruef), s.pruef.length)),
             ),
             el(
               "div",
-              { class: "offenlage" },
-              el("ul", { class: "pakete" }, ...s.pakete.map(paket)),
+              { class: "detail-body" },
+              el("ul", { class: "packages" }, ...s.pakete.map(packageRow)),
               el(
                 "section",
                 {},
                 el("h3", {}, t("checks")),
                 el(
                   "ul",
-                  { class: "pruef", style: "margin-top: 8px" },
-                  ...s.pruef.map((c) => haken(c.ok ? " ja" : "", t(c.ok ? "sdone" : "sopen"), c.t)),
+                  { class: "checks", style: "margin-top: 8px" },
+                  ...s.pruef.map((c) => checkItem(c.ok ? " yes" : "", t(c.ok ? "sdone" : "sopen"), c.t)),
                 ),
               ),
             ),
           ),
-          r.fehler?.length ? fehlerliste(r) : null,
-          el("h2", { class: "abschnitt" }, t("after")),
-          weg(r),
+          r.fehler?.length ? bugList(r) : null,
+          el("h2", { class: "section-head" }, t("after")),
+          outlook(r),
           el(
             "p",
-            { class: "meta fussnote" },
+            { class: "meta footnote" },
             t("basisSc"),
             " ",
             t("hoursNote")(r.danach.datum),
             " ",
-            quelle("https://soundcraft-hub.vercel.app/plan", "Phase 1 plan"),
+            sourceLink("https://soundcraft-hub.vercel.app/plan", "Phase 1 plan"),
             ", ",
-            quelle(`https://github.com/${d.org}/soundcraft/issues/2497`, "#2497"),
+            sourceLink(`https://github.com/${d.org}/soundcraft/issues/2497`, "#2497"),
             ", ",
-            quelle(`https://github.com/${d.org}/soundcraft/blob/main/ROADMAP.md`, "ROADMAP.md"),
+            sourceLink(`https://github.com/${d.org}/soundcraft/blob/main/ROADMAP.md`, "ROADMAP.md"),
           ),
         );
       }
 
       function roadmapLc(r) {
-        const s = r.schritte.find((x) => x.nr === wahl.loopcraft) || r.schritte.find((x) => x.s !== "done");
-        const teil = (x) => [x.t.split(":")[0], x.t.split(":").slice(1).join(":").trim()];
+        const s = r.schritte.find((x) => x.nr === selected.loopcraft) || r.schritte.find((x) => x.s !== "done");
+        const part = (x) => [x.t.split(":")[0], x.t.split(":").slice(1).join(":").trim()];
         return el(
           "div",
           {},
-          el("h1", {}, t("sumLc")(zahl(r.schritte, "done"), r.schritte.length, r.bereit)),
+          el("h1", {}, t("sumLc")(countState(r.schritte, "done"), r.schritte.length, r.bereit)),
           el(
             "div",
-            { class: "padfeld" },
+            { class: "pad-field" },
             el(
               "div",
               { class: "pads" },
@@ -2672,10 +2625,10 @@
                     id: `pad-${x.nr}`,
                     class: `clip ${x.s}`,
                     "aria-pressed": String(x === s),
-                    on: () => waehle({ loopcraft: x.nr }, `pad-${x.nr}`),
+                    on: () => select({ loopcraft: x.nr }, `pad-${x.nr}`),
                   },
-                  el("span", { class: "oben" }, el("b", {}, x.nr), el("span", {}, t(`s${x.s}`))),
-                  el("span", {}, teil(x)[0]),
+                  el("span", { class: "top" }, el("b", {}, x.nr), el("span", {}, t(`s${x.s}`))),
+                  el("span", {}, part(x)[0]),
                 ),
               ),
             ),
@@ -2685,73 +2638,77 @@
                   { class: "detail" },
                   el(
                     "div",
-                    { class: "kopf" },
-                    el("h2", {}, `${s.nr}  ${teil(s)[0]}`),
+                    { class: "head" },
+                    el("h2", {}, `${s.nr}  ${part(s)[0]}`),
                     el("span", { class: "num" }, t(`s${s.s}`)),
                   ),
-                  el("p", {}, teil(s)[1]),
+                  el("p", {}, part(s)[1]),
                   el("p", { class: "meta", style: "margin-top: 16px; overflow-wrap: anywhere" }, s.text),
                 )
               : null,
           ),
           el(
             "p",
-            { class: "meta fussnote" },
+            { class: "meta footnote" },
             t("basisLc"),
             " ",
-            quelle(`https://github.com/${d.org}/loopcraft/blob/main/ROADMAP.md`, "ROADMAP.md"),
+            sourceLink(`https://github.com/${d.org}/loopcraft/blob/main/ROADMAP.md`, "ROADMAP.md"),
           ),
         );
       }
 
-      const craftZu = (p) => d.craft?.prs[id(p)];
+      const craftOf = (p) => d.craft?.prs[id(p)];
       const craftText = (c) => [t("stands")[c.k], ...c.w.map(([k, n]) => t("why")[k](n))].join(", ");
-      const GRUND = { conflict: "conflict", talks: "doing", cirun: "idle", rabbit: "idle", merge: "idle", partial: "idle" };
-      const marken = (c) =>
+      const REASON_COLOR = {
+        conflict: "conflict",
+        talks: "doing",
+        cirun: "idle",
+        rabbit: "idle",
+        merge: "idle",
+        partial: "idle",
+      };
+      const tags = (c) =>
         el(
           "div",
-          { class: "marken" },
+          { class: "tags" },
           ...(c.w.length
             ? c.w.map(([k, n]) =>
-                el("span", { class: "marke-text", style: `--f:var(--${GRUND[k] || "changes"})` }, t("why")[k](n)),
+                el("span", { class: "tag", style: `--f:var(--${REASON_COLOR[k] || "changes"})` }, t("why")[k](n)),
               )
-            : [el("span", { class: "marke-text", style: `--f:var(--${STAENDE[c.k]})` }, t("stands")[c.k])]),
+            : [el("span", { class: "tag", style: `--f:var(--${STATE_COLOR[c.k]})` }, t("stands")[c.k])]),
         );
 
-      // Fixes wie in Craft Status: PRs, die das Issue schließen oder im Titel nennen
-      const loesungen = (i) =>
+      const fixesOf = (i) =>
         d.prs.filter(
           (p) =>
-            p.r === i.r && craftZu(p) && (p.i.some((x) => id(x) === id(i)) || new RegExp(`#${i.n}(?!\\d)`).test(p.t)),
+            p.r === i.r && craftOf(p) && (p.i.some((x) => id(x) === id(i)) || new RegExp(`#${i.n}(?!\\d)`).test(p.t)),
         );
-      function etappe(i, prs) {
-        if (prs.some((p) => ["landable", "reviewable"].includes(craftZu(p).k))) return ["ready", "done"];
+      function stageOf(i, prs) {
+        if (prs.some((p) => ["landable", "reviewable"].includes(craftOf(p).k))) return ["ready", "done"];
         return prs.length ? ["progress", "doing"] : i.info ? ["info", "idle"] : ["nofix", "changes"];
       }
 
-      const kurz = (x) => `#${x.n}`;
-      const schliesst = (p) => (p.i?.length ? el("div", { class: "meta" }, `${t("closes")} `, ...verweise(p)) : null);
-      // Zeile eines PRs in Craft Status, Frei und Gemergt; Gemergtes hat keinen Craft-Stand mehr
-      const statusZeile = (p, zeit = alter(p.u), c = craftZu(p)) =>
+      const short = (x) => `#${x.n}`;
+      const closesLine = (p) => (p.i?.length ? el("div", { class: "meta" }, `${t("closes")} `, ...refs(p)) : null);
+      const statusRow = (p, time = age(p.u), c = craftOf(p)) =>
         el(
           "li",
-          { class: mein(p) ? "mine" : null },
-          el("div", { class: "oben num" }, link(p, "pull", {}, kurz(p)), el("span", {}, `${p.a}, ${zeit}`)),
+          { class: isMine(p) ? "mine" : null },
+          el("div", { class: "top num" }, link(p, "pull", {}, short(p)), el("span", {}, `${p.a}, ${time}`)),
           link(p, "pull", {}, p.t),
-          schliesst(p),
-          c?.w.length ? marken(c) : null,
+          closesLine(p),
+          c?.w.length ? tags(c) : null,
         );
-      // Zeile eines dringenden Issues mit Punkten und dem Stand seiner Lösung
-      function dringlich(i) {
-        const prs = loesungen(i);
-        const [stufe, farbe] = etappe(i, prs);
+      function urgentRow(i) {
+        const prs = fixesOf(i);
+        const [stage, color] = stageOf(i, prs);
         return el(
           "li",
           {},
           el(
             "span",
             {
-              class: `punkte${i.krit ? " krit" : ""}`,
+              class: `points${i.krit ? " critical" : ""}`,
               title: `${t("points")(i.p)}${i.krit ? `, ${t("critical")}` : ""}`,
             },
             String(i.p),
@@ -2759,21 +2716,20 @@
           el(
             "div",
             {},
-            // „[Bug Report] [App]“ steht vor fast jedem Titel und sagt hier nichts
-            link(i, "issues", { title: i.t }, ohneKopf(i.t)),
+            link(i, "issues", { title: i.t }, stripTags(i.t)),
             " ",
-            link(i, "issues", { class: "num" }, kurz(i)),
+            link(i, "issues", { class: "num" }, short(i)),
             el(
               "div",
-              { class: "marken", style: "margin-top: 4px" },
-              el("span", { class: "marke-text", style: `--f:var(--${farbe})` }, t("stage")[stufe]),
+              { class: "tags", style: "margin-top: 4px" },
+              el("span", { class: "tag", style: `--f:var(--${color})` }, t("stage")[stage]),
               ...prs
                 .slice(0, 3)
                 .map((p) =>
                   el(
                     "span",
-                    { class: "meta", title: craftText(craftZu(p)) },
-                    link(p, "pull", {}, kurz(p)),
+                    { class: "meta", title: craftText(craftOf(p)) },
+                    link(p, "pull", {}, short(p)),
                     ` ${t("by")} ${p.a}`,
                   ),
                 ),
@@ -2785,37 +2741,37 @@
       function craftStatus() {
         const c = d.craft?.issues[z.projekt];
         if (!c) return el("p", {}, t("noCraft"));
-        const alle = d.prs.filter((p) => imProjekt(p) && craftZu(p));
-        const g = gruppen(alle, (p) => [craftZu(p).k]);
+        const all = d.prs.filter((p) => inProject(p) && craftOf(p));
+        const g = groupBy(all, (p) => [craftOf(p).k]);
         const n = (k) => g.get(k)?.length || 0;
-        const liste = (g.get(wahl.stand) || []).filter(passt).sort((a, b) => b.u.localeCompare(a.u));
-        const dringend = c.liste.filter(passt);
-        const knopf = (k, attr, ...inhalt) =>
+        const list = (g.get(selected.state) || []).filter(matches).sort((a, b) => b.u.localeCompare(a.u));
+        const urgent = c.liste.filter(matches);
+        const button = (k, attr, ...content) =>
           el(
             "button",
             {
               type: "button",
-              "aria-pressed": String(wahl.stand === k),
+              "aria-pressed": String(selected.state === k),
               ...attr,
               on: () => {
-                zeigt = {};
-                waehle({ stand: k }, `stand-${k}`);
+                shown = {};
+                select({ state: k }, `state-${k}`);
               },
             },
-            ...inhalt,
+            ...content,
           );
-        const staende = Object.entries(STAENDE);
+        const states = Object.entries(STATE_COLOR);
         return el(
           "div",
           {},
-          el("h1", {}, t("sumCs")(n("landable"), n("reviewable"), alle.length)),
+          el("h1", {}, t("sumCs")(n("landable"), n("reviewable"), all.length)),
           el(
             "div",
-            { class: "balken stand-balken" },
-            ...staende
+            { class: "bar state-bar" },
+            ...states
               .filter(([k]) => n(k))
               .map(([k, f]) =>
-                knopf(k, {
+                button(k, {
                   tabindex: "-1",
                   style: `--n:${n(k)};--f:var(--${f})`,
                   title: `${t("stands")[k]}: ${n(k)}`,
@@ -2826,11 +2782,11 @@
           el(
             "div",
             { class: "filter" },
-            ...staende.map(([k, f]) =>
-              knopf(
+            ...states.map(([k, f]) =>
+              button(
                 k,
-                { id: `stand-${k}` },
-                el("span", { class: "punkt", style: `--f:var(--${f})` }),
+                { id: `state-${k}` },
+                el("span", { class: "dot", style: `--f:var(--${f})` }),
                 t("stands")[k],
                 el("span", { class: "num" }, String(n(k))),
               ),
@@ -2838,18 +2794,18 @@
           ),
           el(
             "div",
-            { class: "zwei" },
+            { class: "two" },
             el(
               "section",
-              { class: "liste" },
+              { class: "list" },
               el(
                 "div",
-                { class: "kopf" },
-                el("h2", {}, t("stands")[wahl.stand]),
-                el("span", { class: "num" }, liste.length.toLocaleString(z.lang)),
+                { class: "head" },
+                el("h2", {}, t("stands")[selected.state]),
+                el("span", { class: "num" }, list.length.toLocaleString(z.lang)),
               ),
-              ...(liste.length
-                ? stapel("stand", liste, (p) => statusZeile(p), 15)
+              ...(list.length
+                ? pagedList("state", list, (p) => statusRow(p), 15)
                 : [el("p", { class: "meta" }, t("none"))]),
             ),
             el(
@@ -2857,84 +2813,80 @@
               {},
               el(
                 "div",
-                { class: "kopf" },
+                { class: "head" },
                 el("h2", {}, t("fixFirst")),
                 el("span", { class: "num" }, t("criticalOf")(c.krit)),
               ),
-              dringend.length
-                ? el("ul", { class: "liste rang" }, ...dringend.map(dringlich))
+              urgent.length
+                ? el("ul", { class: "list ranked" }, ...urgent.map(urgentRow))
                 : el("p", { class: "meta" }, t("none")),
             ),
           ),
           el(
             "p",
-            { class: "meta fussnote" },
+            { class: "meta footnote" },
             t("basisCs"),
             " ",
-            quelle(`https://github.com/${d.org}/craft-repo-status-app`, "Craft Status"),
+            sourceLink(`https://github.com/${d.org}/craft-repo-status-app`, "Craft Status"),
           ),
         );
       }
 
-      // Was jemand jetzt anfangen kann. Die Daten zeigen nur: kein PR, kein Zuständiger; das sagt die Seite dazu.
-      function frei() {
+      function freeView() {
         const r = d.roadmap?.[z.projekt];
         const sc = r?.art === "phasen" ? r : null;
-        const schon = new Set();
-        // Dasselbe Issue steht nur in der ersten Gruppe, die es nennt
-        const neu = (k) => !schon.has(k) && !!schon.add(k);
-        const alle = sc?.schritte.flatMap((s) => s.pakete) || [];
-        const pakete = alle.filter((p) => p.frei && trifft(p.nr, p.t));
-        // Auch vergebene Pakete und Fehler belegen ihr Issue: Es ist dann nicht frei
-        for (const p of alle) for (const x of p.links || []) if (!x.pr) schon.add(x.id);
-        const fehler = (sc?.fehler || [])
-          .filter((f) => f.s === "open" && !schon.has(id(fehlerRef(f.n))) && trifft(f.n, f.t))
-          .sort(nachGrad);
-        for (const f of sc?.fehler || []) schon.add(id(fehlerRef(f.n)));
+        const seen = new Set();
+        const isFirst = (k) => !seen.has(k) && !!seen.add(k);
+        const all = sc?.schritte.flatMap((s) => s.pakete) || [];
+        const packages = all.filter((p) => p.frei && matchesSearch(p.nr, p.t));
+        for (const p of all) for (const x of p.links || []) if (!x.pr) seen.add(x.id);
+        const bugs = (sc?.fehler || [])
+          .filter((f) => f.s === "open" && !seen.has(id(bugRef(f.n))) && matchesSearch(f.n, f.t))
+          .sort(bySeverity);
+        for (const f of sc?.fehler || []) seen.add(id(bugRef(f.n)));
         const craft = d.craft?.issues[z.projekt];
-        const issues = (craft?.liste || []).filter((i) => i.frei && passt(i) && neu(id(i)));
+        const issues = (craft?.liste || []).filter((i) => i.frei && matches(i) && isFirst(id(i)));
         const reviews = d.prs
-          .filter((p) => !mein(p) && craftZu(p)?.k === "reviewable" && passt(p))
+          .filter((p) => !isMine(p) && craftOf(p)?.k === "reviewable" && matches(p))
           .sort((a, b) => b.u.localeCompare(a.u));
-        const teile = [
-          ["items", pakete, paket, "", "pakete"],
-          ["bugs", fehler, fehlerZeile, "", "pakete fehler"],
-          ["issues", issues, dringlich, "liste", "rang"],
-          ["reviews", reviews, (p) => statusZeile(p), "liste", null, 15],
+        const parts = [
+          ["items", packages, packageRow, "", "packages"],
+          ["bugs", bugs, bugRow, "", "packages bugs"],
+          ["issues", issues, urgentRow, "list", "ranked"],
+          ["reviews", reviews, (p) => statusRow(p), "list", null, 15],
         ].filter(([, l]) => l.length);
-        const teil = ([k, l, bau, klasse, ul, erste = 6]) =>
+        const part = ([k, l, build, className, ul, first = 6]) =>
           el(
             "section",
-            { id: `frei-${k}`, class: klasse },
+            { id: `free-${k}`, class: className },
             el(
               "div",
-              { class: "kopf" },
+              { class: "head" },
               el("h2", {}, t("takeParts")[k]),
               el("span", { class: "num" }, String(l.length)),
             ),
-            ...stapel(`frei-${k}`, l, bau, erste, ul),
+            ...pagedList(`free-${k}`, l, build, first, ul),
           );
-        const links = teile.filter(([k]) => k !== "reviews");
-        const n = teile.reduce((a, [, l]) => a + l.length, 0);
+        const links = parts.filter(([k]) => k !== "reviews");
+        const n = parts.reduce((a, [, l]) => a + l.length, 0);
         return el(
           "div",
           {},
-          titel(t("headTake")(n)),
+          title(t("headTake")(n)),
           el(
             "p",
             { class: "meta", style: "max-width: 80ch" },
             n ? t("takeNote") : z.suche ? t("none") : craft ? t("takeEmpty") : null,
           ),
           craft ? null : el("p", { class: "meta", style: "max-width: 80ch" }, t("noCraft")),
-          // Sprungmarken: Auf dem Handy liegen die Gruppen weit untereinander
-          teile.length > 1
+          parts.length > 1
             ? el(
                 "div",
                 { class: "filter" },
-                ...teile.map(([k, l]) =>
+                ...parts.map(([k, l]) =>
                   el(
                     "button",
-                    { type: "button", id: `zu-${k}`, on: () => $(`frei-${k}`).scrollIntoView({ block: "start" }) },
+                    { type: "button", id: `to-${k}`, on: () => $(`free-${k}`).scrollIntoView({ block: "start" }) },
                     t("takeParts")[k],
                     el("span", { class: "num" }, String(l.length)),
                   ),
@@ -2944,169 +2896,158 @@
           n
             ? el(
                 "div",
-                { class: "zwei nehmen" },
-                links.length ? el("div", { class: "gruppe" }, ...links.map(teil)) : null,
-                reviews.length ? teil(teile.at(-1)) : null,
+                { class: "two take" },
+                links.length ? el("div", { class: "group" }, ...links.map(part)) : null,
+                reviews.length ? part(parts.at(-1)) : null,
               )
             : null,
         );
       }
 
-      const nurMeineKnopf = () =>
+      const onlyMineButton = () =>
         el(
           "button",
           {
             type: "button",
-            id: "nur-meine",
-            class: "nur-meine",
+            id: "only-mine",
+            class: "only-mine",
             "aria-pressed": String(z.suche === d.ich),
-            on: () => setze({ suche: z.suche === d.ich ? "" : d.ich }),
+            on: () => setState({ suche: z.suche === d.ich ? "" : d.ich }),
           },
           t("onlyMine"),
         );
 
-      // Gemergte PRs der letzten 14 Tage, je Kalendertag in der Zeit des Browsers
-      function gemergt() {
-        const alle = (Array.isArray(d.gemergt) ? d.gemergt : []).filter(
-          // Nach einer Pause ist der Bestand älter als das Zeitfenster
-          (p) => Date.now() - new Date(p.m) < 14 * 864e5 && imProjekt(p),
+      function mergedView() {
+        const all = (Array.isArray(d.gemergt) ? d.gemergt : []).filter(
+          (p) => Date.now() - new Date(p.m) < 14 * 864e5 && inProject(p),
         );
-        const l = alle.filter(passt).sort((a, b) => b.m.localeCompare(a.m));
-        // Nur die Suche ist leer: dann wäre „Nichts gemergt“ falsch
-        const nurFilter = alle.length && !l.length;
-        const tag = (zeit) => new Date(zeit).setHours(0, 0, 0, 0);
-        const heute = tag(Date.now());
-        const kopf = (ms) => {
-          const vor = Math.round((heute - ms) / 864e5);
-          const datum = new Date(ms).toLocaleDateString(z.lang, { weekday: "long", day: "numeric", month: "long" });
-          if (vor > 1) return datum;
-          const wort = new Intl.RelativeTimeFormat(z.lang, { numeric: "auto" }).format(-vor, "day");
-          return `${wort[0].toUpperCase()}${wort.slice(1)}, ${datum}`;
+        const l = all.filter(matches).sort((a, b) => b.m.localeCompare(a.m));
+        const onlyFiltered = all.length && !l.length;
+        const tag = (time) => new Date(time).setHours(0, 0, 0, 0);
+        const today = tag(Date.now());
+        const head = (ms) => {
+          const daysAgo = Math.round((today - ms) / 864e5);
+          const date = new Date(ms).toLocaleDateString(z.lang, { weekday: "long", day: "numeric", month: "long" });
+          if (daysAgo > 1) return date;
+          const word = new Intl.RelativeTimeFormat(z.lang, { numeric: "auto" }).format(-daysAgo, "day");
+          return `${word[0].toUpperCase()}${word.slice(1)}, ${date}`;
         };
-        const uhr = (iso) => new Date(iso).toLocaleTimeString(z.lang, { hour: "2-digit", minute: "2-digit" });
+        const timeOf = (iso) => new Date(iso).toLocaleTimeString(z.lang, { hour: "2-digit", minute: "2-digit" });
         return el(
           "div",
           {},
-          titel(
-            nurFilter ? t("none") : t("headMerged")(l.length, l.filter(mein).length),
-            alle.length ? nurMeineKnopf() : null,
+          title(
+            onlyFiltered ? t("none") : t("headMerged")(l.length, l.filter(isMine).length),
+            all.length ? onlyMineButton() : null,
           ),
-          nurFilter ? null : el("p", { class: "meta hinweis" }, t(l.length ? "mergedHint" : "mergedNone")),
+          onlyFiltered ? null : el("p", { class: "meta hint" }, t(l.length ? "mergedHint" : "mergedNone")),
           el(
             "div",
-            { class: "tage" },
-            ...[...gruppen(l, (p) => [tag(p.m)])].map(([ms, prs]) =>
+            { class: "days" },
+            ...[...groupBy(l, (p) => [tag(p.m)])].map(([ms, prs]) =>
               el(
                 "section",
-                { class: "liste" },
-                el("div", { class: "kopf" }, el("h2", {}, kopf(ms)), el("span", { class: "num" }, String(prs.length))),
-                ...stapel(`tag-${ms}`, prs, (p) => statusZeile(p, uhr(p.m), null), 20),
+                { class: "list" },
+                el("div", { class: "head" }, el("h2", {}, head(ms)), el("span", { class: "num" }, String(prs.length))),
+                ...pagedList(`day-${ms}`, prs, (p) => statusRow(p, timeOf(p.m), null), 20),
               ),
             ),
           ),
         );
       }
 
-      // Abgehakt gilt genau für diesen Stand: neuer Kommentar, Push oder Grund holt den Punkt zurück
-      const stempel = (p) => [p.u, p.kopf, ...p.w.map((w) => w.join(""))].join(" ");
-      const abgehakt = (p) => z.weg[id(p)] === stempel(p);
-      const offenePunkte = () => d.punkte.filter((p) => !abgehakt(p));
-      // „Neu“ gilt, bis die Liste als gesehen markiert ist; das merkt sich nur dieser Browser
-      const istNeu = (p) => p.u > (z.gesehen || "");
-      function fuerMich() {
-        const zeile = (p) => {
-          const neu = p.w.find(([k]) => k === "comments")?.[1];
-          const tun = p.w.filter(([k]) => k !== "comments");
-          const c = p.pr && craftZu(p);
+      const stamp = (p) => [p.u, p.kopf, ...p.w.map((w) => w.join(""))].join(" ");
+      const isTicked = (p) => z.weg[id(p)] === stamp(p);
+      const openItems = () => d.punkte.filter((p) => !isTicked(p));
+      const isNew = (p) => p.u > (z.gesehen || "");
+      function meView() {
+        const row = (p) => {
+          const fresh = p.w.find(([k]) => k === "comments")?.[1];
+          const actions = p.w.filter(([k]) => k !== "comments");
+          const c = p.pr && craftOf(p);
           return el(
             "li",
-            { class: istNeu(p) ? "frisch" : null },
+            { class: isNew(p) ? "fresh" : null },
             el(
               "div",
               { class: "nr" },
               link(p, p.pr ? "pull" : "issues", { class: "num" }, id(p)),
-              istNeu(p) ? el("span", { class: "nur-vorlesen" }, t("fresh")) : null,
-              p.u ? el("span", { class: "num alter" }, alter(p.u)) : null,
+              isNew(p) ? el("span", { class: "sr-only" }, t("fresh")) : null,
+              p.u ? el("span", { class: "num age" }, age(p.u)) : null,
             ),
             el(
               "div",
-              { class: "inhalt" },
-              link(p, p.pr ? "pull" : "issues", { class: "titelzeile" }, p.t),
-              tun.length
+              { class: "content" },
+              link(p, p.pr ? "pull" : "issues", { class: "title-line" }, p.t),
+              actions.length
                 ? el(
                     "div",
-                    { class: "marken" },
-                    ...tun.map(([k, n]) =>
-                      el(
-                        "span",
-                        { class: "marke-text", style: `--f:var(--${FARBE_PUNKT[k] || "changes"})` },
-                        t("why")[k](n),
-                      ),
+                    { class: "tags" },
+                    ...actions.map(([k, n]) =>
+                      el("span", { class: "tag", style: `--f:var(--${ITEM_COLOR[k] || "changes"})` }, t("why")[k](n)),
                     ),
                   )
                 : c && c.k === "reviewable"
-                  ? marken(c)
+                  ? tags(c)
                   : null,
-              p.pr && !mein(p) ? el("div", { class: "meta" }, `PR ${t("by")} ${p.a}`) : null,
+              p.pr && !isMine(p) ? el("div", { class: "meta" }, `PR ${t("by")} ${p.a}`) : null,
               p.l
                 ? el(
                     "div",
-                    { class: "meta zitat" },
+                    { class: "meta quote" },
                     el(
                       "a",
-                      { class: "verweis", href: p.l.url, target: "_blank", rel: "noopener" },
-                      t("latest")(neu, p.l.a),
+                      { class: "ref", href: p.l.url, target: "_blank", rel: "noopener" },
+                      t("latest")(fresh, p.l.a),
                     ),
                     `: ${p.l.x}`,
                   )
                 : null,
-              p.pr && mein(p) ? ueberschneidung(p) : null,
+              p.pr && isMine(p) ? overlap(p) : null,
               el(
                 "button",
                 {
                   type: "button",
-                  // Fokus nach dem Neubau auf genau diesen Knopf zurücksetzen
-                  id: `erledigt-${id(p)}`,
-                  class: "erledigt",
-                  "aria-label": `${t(abgehakt(p) ? "untick" : "tick")}: ${id(p)}`,
+                  id: `tick-${id(p)}`,
+                  class: "tick",
+                  "aria-label": `${t(isTicked(p) ? "untick" : "tick")}: ${id(p)}`,
                   on: () => {
-                    const { [id(p)]: alt, ...rest } = z.weg;
-                    setze({ weg: alt === stempel(p) ? rest : { ...rest, [id(p)]: stempel(p) } });
+                    const { [id(p)]: old, ...rest } = z.weg;
+                    setState({ weg: old === stamp(p) ? rest : { ...rest, [id(p)]: stamp(p) } });
                   },
                 },
-                t(abgehakt(p) ? "untick" : "tick"),
+                t(isTicked(p) ? "untick" : "tick"),
               ),
             ),
           );
         };
-        // Leere Teile fallen weg, „Nichts wartet auf dich“ sagt schon die Hauptzeile
-        const teil = (name, l) =>
+        const part = (name, l) =>
           l.length
             ? el(
                 "section",
                 {},
-                el("div", { class: "kopf" }, el("h2", {}, name), el("span", { class: "num" }, String(l.length))),
-                el("ul", { class: "liste punkte-liste" }, ...l.map(zeile)),
+                el("div", { class: "head" }, el("h2", {}, name), el("span", { class: "num" }, String(l.length))),
+                el("ul", { class: "list points-list" }, ...l.map(row)),
               )
             : null;
-        const punkte = offenePunkte();
-        const todo = punkte.filter((p) => p.todo);
-        const weg = d.punkte.filter(abgehakt);
-        const knapp = Object.entries(d.mengen || {})
-          .filter(([, [da, alle]]) => da < alle)
-          .map(([k, [da, alle]]) => t("amounts")[k](da, alle));
+        const items = openItems();
+        const todo = items.filter((p) => p.todo);
+        const ticked = d.punkte.filter(isTicked);
+        const cutOff = Object.entries(d.mengen || {})
+          .filter(([, [present, all]]) => present < all)
+          .map(([k, [present, all]]) => t("amounts")[k](present, all));
         return el(
           "div",
           {},
-          titel(
-            t("headMe")(todo.length, punkte.filter(istNeu).length),
-            punkte.some(istNeu) &&
+          title(
+            t("headMe")(todo.length, items.filter(isNew).length),
+            items.some(isNew) &&
               el(
                 "button",
                 {
                   type: "button",
                   on: () =>
-                    setze({
+                    setState({
                       gesehen: d.punkte
                         .map((p) => p.u)
                         .sort()
@@ -3116,393 +3057,385 @@
                 t("markSeen"),
               ),
           ),
-          knapp.length ? el("p", { class: "meta hinweis" }, t("limited")(knapp.join(", "))) : null,
+          cutOff.length ? el("p", { class: "meta hint" }, t("limited")(cutOff.join(", "))) : null,
           el(
             "div",
-            { class: "zwei" },
-            teil(t("myTurn"), todo),
-            teil(
+            { class: "two" },
+            part(t("myTurn"), todo),
+            part(
               t("justNew"),
-              punkte.filter((p) => !p.todo),
+              items.filter((p) => !p.todo),
             ),
           ),
-          weg.length
+          ticked.length
             ? el(
                 "details",
                 { style: "margin-top: 24px" },
-                el("summary", {}, t("ticked")(weg.length)),
-                el("ul", { class: "liste punkte-liste" }, ...weg.map(zeile)),
+                el("summary", {}, t("ticked")(ticked.length)),
+                el("ul", { class: "list points-list" }, ...ticked.map(row)),
               )
             : null,
-          weiteres(),
-          el("p", { class: "meta fussnote" }, t("basisMe")),
+          restView(),
+          el("p", { class: "meta footnote" }, t("basisMe")),
         );
       }
 
-      // Was oben als „Du bist dran“ steht, kommt hier nicht vor; übrig sind andere und Entwürfe
-      function amZug(p) {
-        const c = craftZu(p);
-        if (!c || !STUFEN.includes(p.s)) return null;
+      function whoseTurn(p) {
+        const c = craftOf(p);
+        if (!c || !STAGES.includes(p.s)) return null;
         if (c.k === "work")
           return c.w.some(([k]) => ["ci", "changes", "flags", "conflict"].includes(k)) ? "you" : "reviewer";
         return { landable: "maintainer", noci: "maintainer", reviewable: "reviewer", checking: "checks" }[c.k] || "you";
       }
 
-      // Erster Start und spätere Änderung: welche Projekte geladen werden
-      function auswahl() {
-        entwurf ??= {
+      function projectPicker() {
+        draft ??= {
           projekte: new Set(d.wahl ? d.wahl.projekte : (d.vorschlag || []).filter((r) => d.repos[r])),
           alle: !!d.wahl?.alle,
         };
         const repos = Object.entries(d.repos).sort((a, b) => b[1].prs - a[1].prs || a[0].localeCompare(b[0]));
-        const zahlen = (n) => n.toLocaleString(z.lang);
-        const kasten = (kid, an, um) => {
-          const e = el("input", { type: "checkbox", id: kid });
-          e.checked = an;
+        const numbers = (n) => n.toLocaleString(z.lang);
+        const box = (boxId, on, onToggle) => {
+          const e = el("input", { type: "checkbox", id: boxId });
+          e.checked = on;
           e.addEventListener("change", () => {
-            um(e.checked);
-            zeichne();
+            onToggle(e.checked);
+            render();
           });
           return e;
         };
-        const meldung = el("p", { class: "meta", role: "alert" });
-        const sichern = async () => {
+        const message = el("p", { class: "meta", role: "alert" });
+        const save = async () => {
           try {
             const r = await fetch("/projekte", {
               method: "POST",
               headers: { "X-PR-Karte": "1", "Content-Type": "application/json" },
-              body: JSON.stringify({ projekte: [...entwurf.projekte], alle: entwurf.alle }),
+              body: JSON.stringify({ projekte: [...draft.projekte], alle: draft.alle }),
             });
             if (!r.ok) throw new Error(String(r.status));
           } catch {
-            meldung.textContent = t("pickFail");
+            message.textContent = t("pickFail");
             return;
           }
-          entwurf = null;
-          geladen = null;
-          takt();
+          draft = null;
+          loaded = null;
+          tick();
         };
         return el(
           "div",
           {},
-          titel(t("pickHead")),
+          title(t("pickHead")),
           el("p", { class: "meta" }, t("pickText")(d.ich)),
           el(
             "fieldset",
-            { class: "auswahl" },
-            el("legend", { class: "nur-vorlesen" }, t("pick")),
+            { class: "choices" },
+            el("legend", { class: "sr-only" }, t("pick")),
             ...repos.map(([r, x]) =>
               el(
                 "label",
                 {},
-                kasten(`w-${r}`, entwurf.projekte.has(r), (an) => entwurf.projekte[an ? "add" : "delete"](r)),
+                box(`w-${r}`, draft.projekte.has(r), (on) => draft.projekte[on ? "add" : "delete"](r)),
                 el("span", {}, x.name),
-                el("span", { class: "num" }, t("count")(zahlen(x.prs), x.issues && zahlen(x.issues))),
+                el("span", { class: "num" }, t("count")(numbers(x.prs), x.issues && numbers(x.issues))),
               ),
             ),
           ),
           el(
             "label",
-            { class: "alle-repos" },
-            kasten("w-alle", entwurf.alle, (an) => (entwurf.alle = an)),
+            { class: "all-repos" },
+            box("w-all", draft.alle, (on) => (draft.alle = on)),
             el("span", {}, t("pickAll")),
-            el("span", { class: "meta" }, t("pickAllNote")(zahlen(repos.reduce((n, [, x]) => n + x.prs, 0)))),
+            el("span", { class: "meta" }, t("pickAllNote")(numbers(repos.reduce((n, [, x]) => n + x.prs, 0)))),
           ),
           el(
             "div",
-            { class: "knoepfe" },
+            { class: "buttons" },
             el(
               "button",
               {
                 type: "button",
-                id: "sichern",
-                class: "haupt",
-                disabled: !entwurf.projekte.size && !entwurf.alle && "",
-                on: sichern,
+                id: "save",
+                class: "primary",
+                disabled: !draft.projekte.size && !draft.alle && "",
+                on: save,
               },
               t("pickSave"),
             ),
-            d.wahl ? el("button", { type: "button", on: () => ((entwurf = null), zeichne()) }, t("pickCancel")) : null,
+            d.wahl ? el("button", { type: "button", on: () => ((draft = null), render()) }, t("pickCancel")) : null,
           ),
-          meldung,
+          message,
         );
       }
 
-      function anleitung() {
-        const [kopf, text] = t("help")[hilfe];
+      function helpView() {
+        const [head, text] = t("help")[help];
         return el(
           "div",
           {},
-          titel(kopf),
+          title(head),
           el("p", {}, text),
-          ...(hilfe === "limit"
+          ...(help === "limit"
             ? []
             : [
                 el("p", { style: "margin-top: 12px" }, el("code", {}, "gh auth login")),
-                el("p", { style: "margin-top: 12px" }, quelle("https://cli.github.com", "cli.github.com")),
+                el("p", { style: "margin-top: 12px" }, sourceLink("https://cli.github.com", "cli.github.com")),
               ]),
         );
       }
 
       function roadmap() {
         const r = d.roadmap?.[z.projekt];
-        return { phasen: roadmapSc, meilensteine: roadmapLc, zahlen: roadmapZahlen }[r.art](r);
+        return { phasen: roadmapSc, meilensteine: roadmapLc, zahlen: roadmapNumbers }[r.art](r);
       }
 
-      function setze(neu) {
-        Object.assign(z, neu);
-        zeigt = {};
-        $("suche").value = z.suche;
-        // Nur die geänderten Schlüssel schreiben, sonst überschreibt dieser Tab fremde Änderungen
-        const { suche, ...geaendert } = neu;
-        let alt = {};
+      function setState(fresh) {
+        Object.assign(z, fresh);
+        shown = {};
+        $("search").value = z.suche;
+        const { suche: search, ...changes } = fresh;
+        let old = {};
         try {
-          alt = JSON.parse(localStorage.getItem("pr-karte-2") || "{}");
-        } catch {
-          /* kaputter Speicher: wird ersetzt */
-        }
-        localStorage.setItem("pr-karte-2", JSON.stringify({ ...alt, ...geaendert }));
-        zeichne();
+          old = JSON.parse(localStorage.getItem("pr-karte-2") || "{}");
+        } catch {}
+        localStorage.setItem("pr-karte-2", JSON.stringify({ ...old, ...changes }));
+        render();
       }
 
-      function zeichne() {
+      function render() {
         document.documentElement.lang = z.lang;
-        const gewaehlt = d?.wahl?.projekte.filter((r) => d.repos?.[r]) || [];
-        const ziele = ["me", ...gewaehlt, ...(d?.wahl?.alle ? ["all"] : [])];
-        if (d?.wahl && !ziele.includes(z.projekt)) z.projekt = gewaehlt[0] || ziele.at(-1);
+        const chosen = d?.wahl?.projekte.filter((r) => d.repos?.[r]) || [];
+        const targets = ["me", ...chosen, ...(d?.wahl?.alle ? ["all"] : [])];
+        if (d?.wahl && !targets.includes(z.projekt)) z.projekt = chosen[0] || targets.at(-1);
         const plan = (r) => !!d.roadmap?.[r]?.art;
-        const fuer = z.projekt === "me";
-        const dabei = gewaehlt.includes(z.projekt);
-        const eigene = NUR_PROJEKT.filter((a) => dabei && (a !== "roadmap" || plan(z.projekt)));
-        const ansicht = fuer
-          ? "me"
-          : NUR_PROJEKT.includes(z.ansicht) && !eigene.includes(z.ansicht)
-            ? "map"
-            : z.ansicht;
-        const aktiv = document.activeElement;
-        const knopf = (feld, w, an) =>
+        const forMe = z.projekt === "me";
+        const included = chosen.includes(z.projekt);
+        const own = PROJECT_ONLY.filter((a) => included && (a !== "roadmap" || plan(z.projekt)));
+        const view = forMe ? "me" : PROJECT_ONLY.includes(z.ansicht) && !own.includes(z.ansicht) ? "map" : z.ansicht;
+        const active = document.activeElement;
+        const button = (field, w, on) =>
           el(
             "button",
             {
               type: "button",
-              id: `${feld}-${w}`,
-              "aria-pressed": String(an === w),
+              id: `${field}-${w}`,
+              "aria-pressed": String(on === w),
               on: () => {
-                entwurf = null;
-                setze({ [feld]: w });
+                draft = null;
+                setState({ [field]: w });
               },
             },
-            feld === "projekt" ? name(w) : t(w),
+            field === "projekt" ? name(w) : t(w),
           );
-        // Projekte mit Roadmap stehen zusammen, die übrigen getrennt daneben
-        const paare = [["me"], gewaehlt.filter(plan), gewaehlt.filter((r) => !plan(r)), d?.wahl?.alle ? ["all"] : []];
-        $("projekte").replaceChildren(
-          ...(d?.wahl ? paare : [])
+        const pairs = [["me"], chosen.filter(plan), chosen.filter((r) => !plan(r)), d?.wahl?.alle ? ["all"] : []];
+        $("projects").replaceChildren(
+          ...(d?.wahl ? pairs : [])
             .filter((l) => l.length)
-            .map((l) => el("div", { class: "paar" }, ...l.map((w) => knopf("projekt", w, z.projekt)))),
+            .map((l) => el("div", { class: "pair" }, ...l.map((w) => button("projekt", w, z.projekt)))),
         );
-        const waehlt = !!d?.repos && (!d.wahl || !!entwurf);
-        $("ansichten").hidden = fuer || waehlt || !d?.wahl;
-        $("ansichten").replaceChildren(
-          ...[...eigene, "map", "people", "board", "links"].map((w) => knopf("ansicht", w, ansicht)),
+        const picking = !!d?.repos && (!d.wahl || !!draft);
+        $("views").hidden = forMe || picking || !d?.wahl;
+        $("views").replaceChildren(
+          ...[...own, "map", "people", "board", "links"].map((w) => button("ansicht", w, view)),
         );
-        $("waehlen").textContent = t("pick");
-        $("waehlen").hidden = !d?.wahl || !d.repos;
-        $("waehlen").setAttribute("aria-pressed", String(waehlt));
-        $("suche").placeholder = t("search");
-        $("suche").setAttribute("aria-label", t("search"));
-        $("neu").textContent = t("refresh");
-        $("sprache").textContent = t("other");
-        $("tipp").hidden = true;
+        $("choose").textContent = t("pick");
+        $("choose").hidden = !d?.wahl || !d.repos;
+        $("choose").setAttribute("aria-pressed", String(picking));
+        $("search").placeholder = t("search");
+        $("search").setAttribute("aria-label", t("search"));
+        $("refresh").textContent = t("refresh");
+        $("language").textContent = t("other");
+        $("tooltip").hidden = true;
         if (!d) return;
-        const erstesLaden = !d.zeit || (dabei && laedt && !d.prs.some(imProjekt) && d.repos[z.projekt].prs > 0);
-        const statt =
-          hilfe && !d.zeit
-            ? anleitung
-            : waehlt
-              ? auswahl
-              : erstesLaden
-                ? () => el("p", { class: "meta" }, laedt ? t("firstLoad") : t("never"))
+        const firstLoading = !d.zeit || (included && loading && !d.prs.some(inProject) && d.repos[z.projekt].prs > 0);
+        const instead =
+          help && !d.zeit
+            ? helpView
+            : picking
+              ? projectPicker
+              : firstLoading
+                ? () => el("p", { class: "meta" }, loading ? t("firstLoad") : t("never"))
                 : null;
-        if (statt) {
+        if (instead) {
           document.title = "PR-Karte";
-          $("suche").hidden = true;
-          $("inhalt").className = "";
-          $("inhalt").replaceChildren(statt());
-          if (!aktiv.isConnected) $(aktiv.id)?.focus({ preventScroll: true });
+          $("search").hidden = true;
+          $("content").className = "";
+          $("content").replaceChildren(instead());
+          if (!active.isConnected) $(active.id)?.focus({ preventScroll: true });
           return;
         }
-        const neue = offenePunkte().filter(istNeu).length;
-        document.title = `${neue ? `(${neue}) ` : ""}${fuer ? t("me") : `${name(z.projekt)}: ${t(ansicht)}`}`;
-        const offene = offenePunkte().filter((p) => p.todo).length;
-        if (offene || neue)
+        const newCount = openItems().filter(isNew).length;
+        document.title = `${newCount ? `(${newCount}) ` : ""}${forMe ? t("me") : `${name(z.projekt)}: ${t(view)}`}`;
+        const openCount = openItems().filter((p) => p.todo).length;
+        if (openCount || newCount)
           $("projekt-me").append(
             el(
               "span",
-              { class: `zaehler${neue ? " neu" : ""}`, title: t("headMe")(offene, neue) },
-              String(offene || neue),
+              { class: `counter${newCount ? " new" : ""}`, title: t("headMe")(openCount, newCount) },
+              String(openCount || newCount),
             ),
           );
 
-        // Auf dem Handy den gewählten Reiter ins Bild holen
-        for (const nav of [$("projekte"), $("ansichten")]) {
-          const an = nav.querySelector('[aria-pressed="true"]');
-          if (an) nav.scrollLeft = an.offsetLeft - nav.offsetLeft - (nav.clientWidth - an.offsetWidth) / 2;
+        for (const nav of [$("projects"), $("views")]) {
+          const on = nav.querySelector('[aria-pressed="true"]');
+          if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
           nav.style.setProperty("--li", nav.scrollLeft > 4 ? "24px" : "0px");
         }
-        $("suche").hidden = fuer || ansicht === "roadmap";
-        $("inhalt").className = z.projekt === "all" ? "dicht" : "";
-        const bau = { me: fuerMich, links: netz, roadmap, status: craftStatus, take: frei, merged: gemergt }[ansicht];
-        $("inhalt").replaceChildren(...(bau ? [bau()] : prAnsicht(ansicht)));
+        $("search").hidden = forMe || view === "roadmap";
+        $("content").className = z.projekt === "all" ? "dense" : "";
+        const build = {
+          me: meView,
+          links: linksView,
+          roadmap,
+          status: craftStatus,
+          take: freeView,
+          merged: mergedView,
+        }[view];
+        $("content").replaceChildren(...(build ? [build()] : prView(view)));
 
-        // Neu gebaut heißt: Der Fokus der Tastatur wäre sonst weg
-        if (!aktiv.isConnected)
-          (aktiv.id ? $(aktiv.id) : aktiv.href && [...document.links].find((a) => a.href === aktiv.href))?.focus({
+        if (!active.isConnected)
+          (active.id ? $(active.id) : active.href && [...document.links].find((a) => a.href === active.href))?.focus({
             preventScroll: true,
           });
       }
 
-      // Karte, Personen und Brett. Wo der Stand schon die Gruppen bildet, wäre ein Filter doppelt.
-      function prAnsicht(ansicht) {
-        const gruppiert = ansicht === "board" || (ansicht === "map" && z.projekt !== "all");
-        const treffer = d.prs.filter(passt);
-        const prs = gruppiert ? treffer : treffer.filter((p) => !z.aus.includes(p.s));
-        const wert = (n) => n.toLocaleString(z.lang);
-        const leer = !prs.length && ansicht !== "people";
+      function prView(view) {
+        const grouped = view === "board" || (view === "map" && z.projekt !== "all");
+        const hits = d.prs.filter(matches);
+        const prs = grouped ? hits : hits.filter((p) => !z.aus.includes(p.s));
+        const format = (n) => n.toLocaleString(z.lang);
+        const empty = !prs.length && view !== "people";
         return [
-          titel(t("headPrs")(wert(treffer.length), wert(zahl(treffer, "approved"))), nurMeineKnopf()),
-          gruppiert
+          title(t("headPrs")(format(hits.length), format(countState(hits, "approved"))), onlyMineButton()),
+          grouped
             ? null
             : el(
                 "div",
-                { class: "leiste" },
-                ...STUFEN.map((s) =>
+                { class: "toolbar" },
+                ...STAGES.map((s) =>
                   el(
                     "button",
                     {
                       type: "button",
-                      id: `stufe-${s}`,
+                      id: `stage-${s}`,
                       "aria-pressed": String(!z.aus.includes(s)),
-                      on: () => setze({ aus: z.aus.includes(s) ? z.aus.filter((x) => x !== s) : [...z.aus, s] }),
+                      on: () => setState({ aus: z.aus.includes(s) ? z.aus.filter((x) => x !== s) : [...z.aus, s] }),
                     },
                     el("span", { class: `c ${s}` }),
                     t(s),
-                    el("span", { class: "num" }, wert(zahl(treffer, s))),
+                    el("span", { class: "num" }, format(countState(hits, s))),
                   ),
                 ),
               ),
-          ansicht === "map" ? el("p", { class: "meta hinweis" }, t("mapHint")) : null,
-          leer ? el("p", { class: "meta" }, t("none")) : { map: karte, people: personen, board: brett }[ansicht](prs),
+          view === "map" ? el("p", { class: "meta hint" }, t("mapHint")) : null,
+          empty
+            ? el("p", { class: "meta" }, t("none"))
+            : { map: mapView, people: peopleView, board: boardView }[view](prs),
         ].filter(Boolean);
       }
 
-      function tipp(ev) {
+      function showTip(ev) {
         const a = ev.target.closest?.("a.c");
-        const info = a && tippZu.get(a);
-        $("tipp").hidden = !info;
+        const info = a && tipFor.get(a);
+        $("tooltip").hidden = !info;
         if (!info) return;
-        const { x, istIssue } = info;
-        const wer = istIssue ? x.as.join(", ") : x.a;
-        $("tipp").replaceChildren(
+        const { x, isIssue } = info;
+        const who = isIssue ? x.as.join(", ") : x.a;
+        $("tooltip").replaceChildren(
           el("div", { class: "num" }, id(x)),
           el("div", {}, x.t),
-          el("div", { class: "meta" }, `${t(istIssue ? "issue" : x.s)}, ${wer}, ${alter(x.u)}`),
+          el("div", { class: "meta" }, `${t(isIssue ? "issue" : x.s)}, ${who}, ${age(x.u)}`),
         );
-        if (!istIssue && craftZu(x)) $("tipp").append(el("div", { class: "meta" }, craftText(craftZu(x))));
-        if (x.i?.length) $("tipp").append(el("div", { class: "meta" }, `${t("closes")} ${x.i.map(id).join(", ")}`));
+        if (!isIssue && craftOf(x)) $("tooltip").append(el("div", { class: "meta" }, craftText(craftOf(x))));
+        if (x.i?.length) $("tooltip").append(el("div", { class: "meta" }, `${t("closes")} ${x.i.map(id).join(", ")}`));
         const r = a.getBoundingClientRect();
-        const b = $("tipp").getBoundingClientRect();
-        $("tipp").style.left = `${Math.max(8, Math.min(r.left, innerWidth - b.width - 8))}px`;
-        $("tipp").style.top = `${
+        const b = $("tooltip").getBoundingClientRect();
+        $("tooltip").style.left = `${Math.max(8, Math.min(r.left, innerWidth - b.width - 8))}px`;
+        $("tooltip").style.top = `${
           r.bottom + b.height + 8 > innerHeight ? Math.max(8, r.top - b.height - 8) : r.bottom + 8
         }px`;
       }
 
-      async function hole(pfad, opt) {
-        const r = await fetch(pfad, opt);
+      async function fetchJson(path, opt) {
+        const r = await fetch(path, opt);
         if (!r.ok) throw new Error(String(r.status));
         return r.json();
       }
 
-      let geladen = null;
-      async function takt() {
-        let naechster = 20000;
+      let loaded = null;
+      async function tick() {
+        let next = 20000;
         try {
-          const s = await hole("/status", { headers: { "X-PR-Karte": "1" } });
-          const anders = laedt !== s.laeuft || hilfe !== s.hilfe;
-          laedt = s.laeuft;
-          hilfe = s.hilfe;
-          if (!d || geladen !== s.stempel || (anders && (!d.zeit || !laedt))) {
-            if (geladen !== s.stempel) d = await hole("/daten");
-            geladen = s.stempel;
+          const s = await fetchJson("/status", { headers: { "X-PR-Karte": "1" } });
+          const changed = loading !== s.laeuft || help !== s.hilfe;
+          loading = s.laeuft;
+          help = s.hilfe;
+          if (!d || loaded !== s.stempel || (changed && (!d.zeit || !loading))) {
+            if (loaded !== s.stempel) d = await fetchJson("/daten");
+            loaded = s.stempel;
             const y = scrollY;
-            const klappen = () => [...document.querySelectorAll("details:not(.nachbarn)")];
-            const offen = klappen().map((x) => x.open);
-            zeichne();
-            if (klappen().length === offen.length) klappen().forEach((x, n) => (x.open = offen[n]));
+            const panels = () => [...document.querySelectorAll("details:not(.neighbors)")];
+            const openOnes = panels().map((x) => x.open);
+            render();
+            if (panels().length === openOnes.length) panels().forEach((x, n) => (x.open = openOnes[n]));
             scrollTo(0, y);
           }
-          $("neu").disabled = s.laeuft;
-          $("stand").textContent = s.laeuft
+          $("refresh").disabled = s.laeuft;
+          $("status").textContent = s.laeuft
             ? t("loading")(s.fertig, s.gesamt)
-            : hilfe
-              ? t("help")[hilfe][0]
+            : help
+              ? t("help")[help][0]
               : s.fehler.length
                 ? t("failed")(s.fehler.map((f) => t("parts")[f] || f).join(", "))
                 : d.zeit
-                  ? t("asOf")(alter((z.projekt === "me" && s.geprueft) || d.zeit))
+                  ? t("asOf")(age((z.projekt === "me" && s.geprueft) || d.zeit))
                   : t("never");
-          $("fuss").textContent = `PR-Karte ${s.version}`;
-          if (s.laeuft) naechster = 1500;
+          $("footer").textContent = `PR-Karte ${s.version}`;
+          if (s.laeuft) next = 1500;
         } catch {
-          $("stand").textContent = t("offline");
-          // Ohne Daten bliebe die Seite sonst leer
-          if (!d) $("inhalt").replaceChildren(el("p", { class: "meta", role: "alert" }, t("offlineHelp")));
+          $("status").textContent = t("offline");
+          if (!d) $("content").replaceChildren(el("p", { class: "meta", role: "alert" }, t("offlineHelp")));
         }
-        clearTimeout(takt.uhr);
-        takt.uhr = setTimeout(takt, naechster);
+        clearTimeout(tick.timer);
+        tick.timer = setTimeout(tick, next);
       }
 
-      $("suche").addEventListener("input", (e) => {
-        clearTimeout(zeichne.uhr);
-        zeichne.uhr = setTimeout(() => setze({ suche: e.target.value }), 200);
+      $("search").addEventListener("input", (e) => {
+        clearTimeout(render.timer);
+        render.timer = setTimeout(() => setState({ suche: e.target.value }), 200);
       });
-      $("sprache").addEventListener("click", () => {
-        setze({ lang: z.lang === "de" ? "en" : "de" });
-        takt();
+      $("language").addEventListener("click", () => {
+        setState({ lang: z.lang === "de" ? "en" : "de" });
+        tick();
       });
-      $("waehlen").addEventListener("click", () => {
-        if (entwurf) entwurf = null;
-        else auswahl();
-        zeichne();
+      $("choose").addEventListener("click", () => {
+        if (draft) draft = null;
+        else projectPicker();
+        render();
       });
-      $("neu").addEventListener("click", async () => {
+      $("refresh").addEventListener("click", async () => {
         try {
-          await hole("/aktualisieren", { method: "POST", headers: { "X-PR-Karte": "1" } });
-        } catch {
-          /* takt meldet den Ausfall */
-        }
-        takt();
+          await fetchJson("/aktualisieren", { method: "POST", headers: { "X-PR-Karte": "1" } });
+        } catch {}
+        tick();
       });
-      for (const nav of [$("projekte"), $("ansichten")])
+      for (const nav of [$("projects"), $("views")])
         nav.addEventListener("scroll", () => nav.style.setProperty("--li", nav.scrollLeft > 4 ? "24px" : "0px"), {
           passive: true,
         });
-      for (const art of ["pointerover", "focusin"]) document.addEventListener(art, tipp);
-      document.addEventListener("scroll", () => ($("tipp").hidden = true), { passive: true });
-      // Ein anderer Tab hat geschrieben: dessen Ticks übernehmen, bevor dieser Tab neu rechnet
+      for (const kind of ["pointerover", "focusin"]) document.addEventListener(kind, showTip);
+      document.addEventListener("scroll", () => ($("tooltip").hidden = true), { passive: true });
       window.addEventListener("storage", (e) => {
         if (e.key !== "pr-karte-2" || !e.newValue) return;
         try {
-          const neu = JSON.parse(e.newValue);
-          for (const k of ["weg", "gesehen", "lang", "projekt"]) if (k in neu) z[k] = neu[k];
+          const fresh = JSON.parse(e.newValue);
+          for (const k of ["weg", "gesehen", "lang"]) if (k in fresh) z[k] = fresh[k];
         } catch {
           return;
         }
-        zeichne();
+        render();
       });
-      zeichne();
-      takt();
+      render();
+      tick();
     </script>
   </body>
 </html>

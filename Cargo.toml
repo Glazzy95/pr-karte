@@ -1,13 +1,13 @@
 [package]
 name = "pr-karte"
-version = "3.0.0"
+version = "3.0.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Local page with the open pull requests, roadmaps and your to-dos of the open-source Craft apps"
 repository = "https://github.com/Glazzy95/pr-karte"
 license = "MIT"
 publish = false
-exclude = ["bilder"]
+exclude = ["screenshots"]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }

@@ -8,13 +8,13 @@ A local page for contributors to the open-source Craft apps by ArtCraft (GitHub 
 
 | For me: what needs you | Roadmap: SoundCraft Phase 1 |
 | --- | --- |
-| [![List of PRs and issues that need you, next to a list of new comments to read](bilder/for-me.png)](bilder/for-me.png) | [![SoundCraft roadmap with a progress bar and coloured work items in eight areas](bilder/roadmap.png)](bilder/roadmap.png) |
+| [![List of PRs and issues that need you, next to a list of new comments to read](screenshots/for-me.png)](screenshots/for-me.png) | [![SoundCraft roadmap with a progress bar and coloured work items in eight areas](screenshots/roadmap.png)](screenshots/roadmap.png) |
 | **Craft Status: what PRs still need, what to fix first** | **Map: one square per open PR** |
-| [![Bar of all open PRs by status, with the PRs ready for review and the most urgent issues](bilder/craft-status.png)](bilder/craft-status.png) | [![Open PRs as coloured squares: approved, changes requested, waiting for review, draft](bilder/map.png)](bilder/map.png) |
+| [![Bar of all open PRs by status, with the PRs ready for review and the most urgent issues](screenshots/craft-status.png)](screenshots/craft-status.png) | [![Open PRs as coloured squares: approved, changes requested, waiting for review, draft](screenshots/map.png)](screenshots/map.png) |
 | **Free to take: what you can start now** | **Merged: the last 14 days** |
-| [![Free work items on the left, PRs that need a review on the right](bilder/free-to-take.png)](bilder/free-to-take.png) | [![Merged PRs grouped by day, with author and time](bilder/merged.png)](bilder/merged.png) |
+| [![Free work items on the left, PRs that need a review on the right](screenshots/free-to-take.png)](screenshots/free-to-take.png) | [![Merged PRs grouped by day, with author and time](screenshots/merged.png)](screenshots/merged.png) |
 | **Links: issues, PRs and people** | |
-| [![Issues on the left, the open PRs that close them in the middle, their authors on the right, joined by lines](bilder/links.png)](bilder/links.png) | |
+| [![Issues on the left, the open PRs that close them in the middle, their authors on the right, joined by lines](screenshots/links.png)](screenshots/links.png) | |
 
 Click a picture to enlarge it. The page also has a light theme and a German version.
 
@@ -45,8 +45,8 @@ The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, 
 - While the page is open, it checks your items every 2 minutes (every 10 minutes while fewer than 1500 points are left) and loads changes every 30. The first load takes a few minutes for large projects.
 - GitHub allows 5000 points per hour, shared by everything that uses your login. Craft Status costs about one point for every two open PRs, so projects with many PRs refresh less often. The tool pauses the large refresh on its timer when fewer than 1500 points are left. Reloading with the button or starting the tool does not wait for that; only Craft Status stops early, at 1000 points.
 - "Approved" counts only reviews by people with write access.
-- Your choice, the data and the log stay on your computer: in `%LOCALAPPDATA%\pr-karte` on Windows, `~/Library/Application Support/pr-karte` on macOS and on Linux `$XDG_DATA_HOME/pr-karte` if `XDG_DATA_HOME` is set to an absolute path, otherwise `~/.local/share/pr-karte`. `--ordner PATH` picks another folder; `pr-karte.cmd` uses its own folder, as version 2 did.
-- Load everything again: stop PR-Karte, then run `pr-karte --neu` (or `pr-karte.cmd --neu`). All options: `pr-karte --help`. Tests: `cargo test`.
+- Your choice, the data and the log stay on your computer: in `%LOCALAPPDATA%\pr-karte` on Windows, `~/Library/Application Support/pr-karte` on macOS and on Linux `$XDG_DATA_HOME/pr-karte` if `XDG_DATA_HOME` is set to an absolute path, otherwise `~/.local/share/pr-karte`. `--dir PATH` picks another folder; `pr-karte.cmd` uses its own folder, as version 2 did.
+- Load everything again: stop PR-Karte, then run `pr-karte --reload` (or `pr-karte.cmd --reload`). All options: `pr-karte --help`. Tests: `cargo test`. Reasons behind the code: [DESIGN.md](DESIGN.md).
 
 ## License and credits
 
@@ -57,6 +57,7 @@ The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, 
 
 ## Versions
 
+- 3.0.1 (2026-12-26): all code is in English. New option names `--reload`, `--dir`, `--fetch-only`, `--no-browser`; the old ones still work. Many fixes by FredApps (#2 to #18), among them: Craft Status shows when checks or threads were not loaded, two tabs keep each other's ticks, a port used by another program is reported. Oversized requests no longer pile up open connections. Your data stays as it is.
 - 3.0.0 (2026-12-26): rewritten in Rust, Python is no longer needed. Same page and same data as 2.2.1. Existing choices keep working with `pr-karte.cmd`.
 - 2.2.1 (2026-12-26): reads the newest 40 review threads of a PR instead of the oldest, "For me" loads again for people with very many PRs and says when it cannot check everything, keeps the SoundCraft roadmap fresh when the plan site is down.
 - 2.2.0 (2026-12-25): open PRs of others that change the same files as yours, tab "Free to take", tab "Merged" with the last 14 days, "Links" with everyone's PRs that close an issue.
@@ -97,9 +98,10 @@ Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum B
 - Solange die Seite offen ist, prüft sie deine Punkte alle 2 Minuten (unter 1500 Punkten Rest alle 10 Minuten) und lädt Änderungen alle 30. Das erste Laden dauert bei großen Projekten einige Minuten.
 - GitHub erlaubt 5000 Punkte je Stunde, gemeinsam für alles, was deine Anmeldung nutzt. Craft Status kostet etwa einen Punkt je zwei offene PRs, darum kommen Projekte mit vielen PRs seltener dran. Unter 1500 Punkten Rest pausiert das große Aktualisieren nach Zeitplan. Neu laden per Knopf und der Start laufen trotzdem durch; nur Craft Status hört schon bei 1000 Punkten auf.
 - „Freigegeben“ zählt nur Reviews von Leuten mit Schreibrecht.
-- Deine Auswahl, die Daten und das Log bleiben auf deinem Rechner: unter Windows in `%LOCALAPPDATA%\pr-karte`, unter macOS in `~/Library/Application Support/pr-karte`, unter Linux in `$XDG_DATA_HOME/pr-karte`, wenn `XDG_DATA_HOME` ein absoluter Pfad ist, sonst in `~/.local/share/pr-karte`. `--ordner PFAD` wählt einen anderen Ordner; `pr-karte.cmd` nimmt seinen eigenen, wie Version 2.
-- Alles neu laden: die PR-Karte beenden, dann `pr-karte --neu` (oder `pr-karte.cmd --neu`) starten. Alle Optionen: `pr-karte --help`. Tests: `cargo test`.
+- Deine Auswahl, die Daten und das Log bleiben auf deinem Rechner: unter Windows in `%LOCALAPPDATA%\pr-karte`, unter macOS in `~/Library/Application Support/pr-karte`, unter Linux in `$XDG_DATA_HOME/pr-karte`, wenn `XDG_DATA_HOME` ein absoluter Pfad ist, sonst in `~/.local/share/pr-karte`. `--dir PFAD` wählt einen anderen Ordner; `pr-karte.cmd` nimmt seinen eigenen, wie Version 2.
+- Alles neu laden: die PR-Karte beenden, dann `pr-karte --reload` (oder `pr-karte.cmd --reload`) starten. Alle Optionen: `pr-karte --help`. Tests: `cargo test`. Gründe hinter dem Code (Englisch): [DESIGN.md](DESIGN.md).
 - Lizenz: MIT. Quellen und Versionen stehen oben auf Englisch.
+- Version 3.0.1 (2026-12-26): Der Code ist jetzt ganz auf Englisch. Neue Namen der Optionen: `--reload`, `--dir`, `--fetch-only`, `--no-browser`; die alten gelten weiter. Viele Korrekturen von FredApps (#2 bis #18), darunter: Craft Status zeigt, wenn Prüfungen oder Gespräche nicht geladen wurden, zwei Tabs behalten gegenseitig ihre Haken, ein fremdes Programm auf dem Port wird gemeldet. Übergroße Anfragen sammeln keine offenen Verbindungen mehr an. Deine Daten bleiben gleich.
 - Version 3.0.0 (2026-12-26): neu in Rust geschrieben, Python ist nicht mehr nötig. Seite und Daten sind wie in 2.2.1. Mit `pr-karte.cmd` gilt deine bisherige Auswahl weiter.
 - Version 2.2.1 (2026-12-26): liest die neuesten 40 Gespräche je PR statt der ältesten, lädt „Für mich“ auch bei sehr vielen PRs, sagt, wenn nicht alles geprüft ist, und hält die SoundCraft-Roadmap aktuell, wenn die Plan-Seite ausfällt.
 - Version 2.2.0 (2026-12-25): PRs anderer mit gleichen Dateien, Reiter „Frei“ und „Gemergt“, „Verbindungen“ mit den PRs aller, die ein Issue schließen.

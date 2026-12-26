@@ -1,5 +1,3 @@
-//! Roadmaps der Craft-Apps: Phase 1 von SoundCraft, Meilensteine von LoopCraft, Tabellen der anderen.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::thread;
@@ -7,14 +5,13 @@ use std::thread;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
-use crate::craft_status::spaetester;
-use crate::karte::{Karte, ORG};
-use crate::quelle::{Fehler, R, knoten, liste, parallel, schluessel, text, warte, zahl};
+use crate::app::{App, ORG};
+use crate::craft_status::latest_by;
 use crate::re;
+use crate::source::{Error, R, int, items, key, list_nodes, parallel, text, wait_for};
 
-/// Öffentlicher Phase-1-Plan von s0lidr0ck: liefert die Pakete, der Stand kommt von GitHub.
 const HUB: &str = "https://soundcraft-hub.vercel.app";
-pub const HUB_SCHRITTE: [&str; 8] = [
+pub const HUB_STEPS: [&str; 8] = [
     "stability",
     "recording",
     "plugins",
@@ -24,139 +21,138 @@ pub const HUB_SCHRITTE: [&str; 8] = [
     "midi-hardware",
     "ara",
 ];
-/// Kommentar in soundcraft#2497
-pub const ZIELLINIEN: i64 = 7_931_032_584;
-/// Issue mit den offenen Fehlern in fertigen Funktionen
-const FEHLERLISTE: i64 = 2866;
 
-const Q_SC: &str = r#"query($org:String!,$fehler:Int!){repository(owner:$org,name:"soundcraft"){
-kurz:object(expression:"HEAD:ROADMAP.md"){...on Blob{text}}
-lang:object(expression:"HEAD:docs/roadmap.md"){...on Blob{text}}
+pub const FINISH_LINES_COMMENT: i64 = 7_931_032_584;
+
+const BUG_LIST_ISSUE: i64 = 2866;
+
+const Q_SC: &str = r#"query($org:String!,$bugs:Int!){repository(owner:$org,name:"soundcraft"){
+short:object(expression:"HEAD:ROADMAP.md"){...on Blob{text}}
+long:object(expression:"HEAD:docs/roadmap.md"){...on Blob{text}}
 issue(number:2497){comments(first:100){nodes{databaseId body}}}
-fehler:issue(number:$fehler){body}}}"#;
+bugs:issue(number:$bugs){body}}}"#;
 const Q_ROADMAP: &str = r#"query($org:String!,$repo:String!){repository(owner:$org,name:$repo){
-kurz:object(expression:"HEAD:ROADMAP.md"){...on Blob{text}}}}"#;
+short:object(expression:"HEAD:ROADMAP.md"){...on Blob{text}}}}"#;
 
-/// HTML- oder Markdown-Schnipsel zu reinem Text.
-fn klartext(s: &str) -> String {
-    // Nur echte Tags: „< 10 ms, … >“ ist Text und bleibt
+fn plain_text(s: &str) -> String {
     let s = re!(r"<!--.*?-->|</?[A-Za-z][^>]*>").replace_all(s, "");
     let s = re!(r"\[([^\]]+)\]\([^)]*\)").replace_all(&s, "$1");
-    let s = entschluessle(&s).replace("**", "").replace('`', "");
+    let s = decode_entities(&s).replace("**", "").replace('`', "");
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// HTML-Zeichen wie `&amp;`. Unbekannte Namen bleiben stehen.
-fn entschluessle(s: &str) -> String {
-    let ersetzt = re!(r"&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(\w+));").replace_all(
+fn decode_entities(s: &str) -> String {
+    let replaced = re!(r"&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(\w+));").replace_all(
         s,
         |c: &regex::Captures| {
-            let nummer = c.get(1).and_then(|m| m.as_str().parse().ok()).or_else(|| {
+            let number = c.get(1).and_then(|m| m.as_str().parse().ok()).or_else(|| {
                 c.get(2)
                     .and_then(|m| u32::from_str_radix(m.as_str(), 16).ok())
             });
-            let zeichen = nummer
-                .and_then(char::from_u32)
-                .or(match c.get(3).map(|m| m.as_str()) {
-                    Some("amp") => Some('&'),
-                    Some("lt") => Some('<'),
-                    Some("gt") => Some('>'),
-                    Some("quot") => Some('"'),
-                    Some("apos") => Some('\''),
-                    Some("nbsp") => Some(' '),
-                    Some("ndash") => Some('–'),
-                    Some("mdash") => Some('—'),
-                    Some("hellip") => Some('…'),
-                    _ => None,
-                });
-            zeichen.map_or_else(|| c[0].to_string(), String::from)
+            let character =
+                number
+                    .and_then(char::from_u32)
+                    .or(match c.get(3).map(|m| m.as_str()) {
+                        Some("amp") => Some('&'),
+                        Some("lt") => Some('<'),
+                        Some("gt") => Some('>'),
+                        Some("quot") => Some('"'),
+                        Some("apos") => Some('\''),
+                        Some("nbsp") => Some(' '),
+                        Some("ndash") => Some('–'),
+                        Some("mdash") => Some('—'),
+                        Some("hellip") => Some('…'),
+                        _ => None,
+                    });
+            character.map_or_else(|| c[0].to_string(), String::from)
         },
     );
-    ersetzt.into_owned()
+    replaced.into_owned()
 }
 
-fn prozentzahl(muster: &Regex, text: &str) -> Option<i64> {
-    muster.captures(text)?[1].parse().ok()
+fn percent_in(pattern: &Regex, text: &str) -> Option<i64> {
+    pattern.captures(text)?[1].parse().ok()
 }
 
-/// GraphQL-`Int` hat 32 Bit; eine größere Nummer macht die ganze Abfrage ungültig.
-fn gueltige_nummer(n: &str) -> Option<i64> {
+fn valid_number(n: &str) -> Option<i64> {
     n.parse::<i64>()
         .ok()
         .filter(|n| (1..=i64::from(i32::MAX)).contains(n))
 }
 
-/// Arbeitspakete einer Schritt-Seite des Hubs.
-fn lies_hub_seite(seite: &str) -> Vec<Value> {
-    let seite = seite.replace("<!-- -->", "");
-    let paket = re!(
+fn read_hub_page(page: &str) -> Vec<Value> {
+    let page = page.replace("<!-- -->", "");
+    let package = re!(
         r#"(?s)<li><span class="code">([\d.]+)</span><a class="title" href="(/[^"]+)">(.*?)</a>(.*?)</li>"#
     );
-    let gruppe = |muster: &Regex, s: &str| {
-        muster
+    let group = |pattern: &Regex, s: &str| {
+        pattern
             .captures(s)
-            .map(|c| klartext(&c[1]))
+            .map(|c| plain_text(&c[1]))
             .unwrap_or_default()
     };
-    paket
-        .captures_iter(&seite)
+    package
+        .captures_iter(&page)
         .map(|c| {
-            let rest = &c[4];
+            let remaining = &c[4];
             let refs: BTreeSet<String> =
                 re!(r"github\.com/([\w-]+)/([\w.-]+)/(?:issues|pull)/(\d+)")
-                    .captures_iter(rest)
+                    .captures_iter(remaining)
                     .filter(|r| &r[1] == ORG)
                     .filter_map(|r| {
-                        let n = gueltige_nummer(&r[3])?;
+                        let n = valid_number(&r[3])?;
                         Some(format!("{}#{n}", &r[2]))
                     })
                     .collect();
             json!({
                 "nr": c[1],
-                "t": klartext(&c[3]),
-                "text": gruppe(re!("(?s)<div>(.*?)</div>"), rest),
+                "t": plain_text(&c[3]),
+                "text": group(re!("(?s)<div>(.*?)</div>"), remaining),
                 "url": format!("{HUB}{}", &c[2]),
-                "g": gruppe(re!("Size ([^<]+)<"), rest),
-                "hand": rest.contains("In hand"),
+                "g": group(re!("Size ([^<]+)<"), remaining),
+                "hand": remaining.contains("In hand"),
                 "refs": refs,
             })
         })
         .collect()
 }
 
-fn lade_hub(karte: &Karte, schritt: &str) -> R<Vec<Value>> {
-    let seite = (karte.webseite)(&format!("{HUB}/plan/{schritt}"))?;
-    let pakete = lies_hub_seite(&seite);
-    if pakete.is_empty() {
-        return Err(format!("keine Pakete auf /plan/{schritt}").into());
+fn load_hub(app: &App, step: &str) -> R<Vec<Value>> {
+    let page = (app.fetch_web)(&format!("{HUB}/plan/{step}"))?;
+    let packages = read_hub_page(&page);
+    if packages.is_empty() {
+        return Err(format!("no packages on /plan/{step}").into());
     }
-    // Ein geändertes Markup ließe Pakete still weg und überschriebe den Stand von früher
-    if pakete.len() != re!(r#"<li[^>]*><span class="code">"#).find_iter(&seite).count() {
-        return Err(format!("Pakete auf /plan/{schritt} nicht alle lesbar").into());
+
+    if packages.len()
+        != re!(r#"<li[^>]*><span class="code">"#)
+            .find_iter(&page)
+            .count()
+    {
+        return Err(format!("not all packages on /plan/{step} are readable").into());
     }
-    Ok(pakete)
+    Ok(packages)
 }
 
-/// Zustand der verknüpften Issues und PRs, 80 je Abfrage.
-fn lade_refs(karte: &Karte, refs: &BTreeSet<&str>) -> R<Map<String, Value>> {
-    let alle: Vec<(&str, &str)> = refs.iter().filter_map(|r| r.split_once('#')).collect();
-    let mut aus = Map::new();
-    for teil in alle.chunks(80) {
-        let mut felder = String::new();
-        for (i, (repo, n)) in teil.iter().enumerate() {
-            felder += &format!(
+fn load_refs(app: &App, refs: &BTreeSet<&str>) -> R<Map<String, Value>> {
+    let all: Vec<(&str, &str)> = refs.iter().filter_map(|r| r.split_once('#')).collect();
+    let mut out = Map::new();
+    for part in all.chunks(80) {
+        let mut fields = String::new();
+        for (i, (repo, n)) in part.iter().enumerate() {
+            fields += &format!(
                 "x{i}:repository(owner:\"{ORG}\",name:\"{repo}\"){{e:issueOrPullRequest(number:{n})\
                  {{__typename ...on Issue{{title state stateReason assignees(first:3){{totalCount}}}} \
                  ...on PullRequest{{title state author{{login}}}}}}}}"
             );
         }
-        let antwort = karte.gh(&format!("{{{felder}}}"), json!({}), true)?;
-        for (i, (repo, n)) in teil.iter().enumerate() {
-            let e = &antwort[format!("x{i}")]["e"];
+        let answer = app.gh(&format!("{{{fields}}}"), json!({}), true)?;
+        for (i, (repo, n)) in part.iter().enumerate() {
+            let e = &answer[format!("x{i}")]["e"];
             if e.is_null() {
                 continue;
             }
-            let wert = json!({
+            let value = json!({
                 "pr": e["__typename"] == "PullRequest",
                 "s": text(e, "state")?,
                 "t": text(e, "title")?,
@@ -164,65 +160,62 @@ fn lade_refs(karte: &Karte, refs: &BTreeSet<&str>) -> R<Map<String, Value>> {
                 "a": e["author"]["login"],
                 "vergeben": e["assignees"]["totalCount"].as_i64().unwrap_or(0) > 0,
             });
-            aus.insert(format!("{repo}#{n}"), wert);
+            out.insert(format!("{repo}#{n}"), value);
         }
     }
-    Ok(aus)
+    Ok(out)
 }
 
-/// Stand eines Pakets aus GitHub: erledigt, Arbeit oder offen.
-///
-/// Erledigt heißt: verknüpft ist etwas Abgeschlossenes und nichts Offenes mehr.
-fn bewerte_paket(p: &Value, refs: &Map<String, Value>, prs: &[Value], ich: &str) -> Value {
-    let bekannt: Vec<(&str, &Value)> = liste(&p["refs"])
+fn rate_package(p: &Value, refs: &Map<String, Value>, prs: &[Value], me: &str) -> Value {
+    let known: Vec<(&str, &Value)> = items(&p["refs"])
         .iter()
         .filter_map(|r| r.as_str())
         .filter_map(|r| refs.get(r).map(|e| (r, e)))
         .collect();
-    let issues: Vec<(&str, &Value)> = bekannt
+    let issues: Vec<(&str, &Value)> = known
         .iter()
         .copied()
         .filter(|(_, e)| e["pr"] != true)
         .collect();
-    let mut offene_prs: BTreeMap<String, &Value> = BTreeMap::new();
-    let mut gemergt: BTreeMap<String, &Value> = BTreeMap::new();
-    for (r, e) in bekannt.iter().filter(|(_, e)| e["pr"] == true) {
+    let mut open_prs: BTreeMap<String, &Value> = BTreeMap::new();
+    let mut merged: BTreeMap<String, &Value> = BTreeMap::new();
+    for (r, e) in known.iter().filter(|(_, e)| e["pr"] == true) {
         match e["s"].as_str() {
-            Some("OPEN") => offene_prs.insert((*r).into(), &e["a"]),
-            Some("MERGED") => gemergt.insert((*r).into(), &e["a"]),
+            Some("OPEN") => open_prs.insert((*r).into(), &e["a"]),
+            Some("MERGED") => merged.insert((*r).into(), &e["a"]),
             _ => None,
         };
     }
     for x in prs {
-        let schliesst = |i: &Value| issues.iter().any(|(r, _)| *r == schluessel(i));
-        if liste(&x["i"]).iter().any(schliesst) {
+        let closes = |i: &Value| issues.iter().any(|(r, _)| *r == key(i));
+        if items(&x["i"]).iter().any(closes) {
             match x["s"].as_str() {
-                Some("merged") => gemergt.insert(schluessel(x), &x["a"]),
+                Some("merged") => merged.insert(key(x), &x["a"]),
                 Some("closed") => None,
-                _ => offene_prs.insert(schluessel(x), &x["a"]),
+                _ => open_prs.insert(key(x), &x["a"]),
             };
         }
     }
-    let issue_offen = issues.iter().any(|(_, e)| e["s"] == "OPEN");
-    // Ein Verweis, den GitHub nicht findet, ist unbekannte Arbeit: dann nie „erledigt“
-    let unbekannt = liste(&p["refs"])
+    let issue_open = issues.iter().any(|(_, e)| e["s"] == "OPEN");
+
+    let unknown = items(&p["refs"])
         .iter()
         .filter_map(|r| r.as_str())
         .any(|r| !refs.contains_key(r));
-    let hand = p["hand"] == true;
-    let stand = if offene_prs.is_empty()
-        && !issue_offen
-        && !unbekannt
-        && bekannt.iter().any(|(_, e)| e["gut"] == true)
+    let in_hand = p["hand"] == true;
+    let state = if open_prs.is_empty()
+        && !issue_open
+        && !unknown
+        && known.iter().any(|(_, e)| e["gut"] == true)
     {
         "done"
-    } else if !offene_prs.is_empty() || !gemergt.is_empty() || (hand && bekannt.is_empty()) {
+    } else if !open_prs.is_empty() || !merged.is_empty() || (in_hand && known.is_empty()) {
         "doing"
     } else {
         "open"
     };
-    let mut links = bekannt;
-    // Offenes zuerst, Issues vor PRs: das erste Issue ist das Ziel des Titels
+    let mut links = known;
+
     links.sort_by_key(|(_, e)| (e["pr"] == true, e["s"] != "OPEN"));
     let links: Vec<Value> = links
         .iter()
@@ -233,232 +226,225 @@ fn bewerte_paket(p: &Value, refs: &Map<String, Value>, prs: &[Value], ich: &str)
         .collect();
     json!({
         "nr": p["nr"], "t": p["t"], "text": p["text"], "url": p["url"], "g": p["g"],
-        "s": stand,
+        "s": state,
         "links": links,
-        "prs": offene_prs.iter().map(|(r, a)| json!({"id": r, "a": a})).collect::<Vec<_>>(),
-        "mein": offene_prs.values().chain(gemergt.values()).any(|a| **a == ich),
-        // Frei: Es gibt ein offenes Issue, und niemand arbeitet erkennbar daran
-        "frei": !hand
-            && offene_prs.is_empty()
-            && issue_offen
+        "prs": open_prs.iter().map(|(r, a)| json!({"id": r, "a": a})).collect::<Vec<_>>(),
+        "mein": open_prs.values().chain(merged.values()).any(|a| **a == me),
+
+        "frei": !in_hand
+            && open_prs.is_empty()
+            && issue_open
             && !issues.iter().any(|(_, e)| e["vergeben"] == true),
     })
 }
 
-/// Prüfpunkte je Schritt aus s0lidr0cks Kommentar.
-fn lies_ziellinien(text: &str) -> BTreeMap<usize, (String, Vec<Value>)> {
-    let mut schritte: BTreeMap<usize, (String, Vec<Value>)> = BTreeMap::new();
-    let mut jetzt = None;
-    for zeile in text.lines() {
-        if let Some(m) = re!(r"^### (\d+)\. (.+)").captures(zeile) {
-            jetzt = m[1].parse().ok();
-            if let Some(nr) = jetzt {
-                schritte
-                    .entry(nr)
-                    .or_insert_with(|| (klartext(&m[2]), vec![]));
+fn read_finish_lines(text: &str) -> BTreeMap<usize, (String, Vec<Value>)> {
+    let mut steps: BTreeMap<usize, (String, Vec<Value>)> = BTreeMap::new();
+    let mut now = None;
+    for line in text.lines() {
+        if let Some(m) = re!(r"^### (\d+)\. (.+)").captures(line) {
+            now = m[1].parse().ok();
+            if let Some(number) = now {
+                steps
+                    .entry(number)
+                    .or_insert_with(|| (plain_text(&m[2]), vec![]));
             }
-        } else if let Some(m) = re!(r"^\s*- \[([ xX])\] (.+)").captures(zeile)
-            && let Some((_, pruef)) = jetzt.and_then(|nr| schritte.get_mut(&nr))
+        } else if let Some(m) = re!(r"^\s*- \[([ xX])\] (.+)").captures(line)
+            && let Some((_, checks)) = now.and_then(|number| steps.get_mut(&number))
         {
-            pruef.push(json!({"t": klartext(&m[2]), "ok": &m[1] != " "}));
+            checks.push(json!({"t": plain_text(&m[2]), "ok": &m[1] != " "}));
         }
     }
-    schritte
+    steps
 }
 
-/// Alpha, Beta und volle Parität mit den Schätzungen aus den Roadmap-Dateien.
-fn lies_danach(kurz: &str, lang: &str) -> Value {
-    let stunden: Map<String, Value> =
+fn read_outlook(short: &str, long: &str) -> Value {
+    let hours: Map<String, Value> =
         re!(r"\| Remaining to (alpha|beta|full parity) \| \*\*~?([\d,–-]+)")
-            .captures_iter(kurz)
+            .captures_iter(short)
             .map(|c| (c[1].to_string(), c[2].into()))
             .collect();
-    let tor = lang.split_once("## Alpha gate").map_or("", |t| t.1);
-    let tor = tor.split("**Result").next().unwrap_or_default();
-    let tor: Vec<Value> = re!(r"(?m)^\| (.+?) \| \**(yes|no|partial|unverified)\b")
-        .captures_iter(tor)
-        .map(|c| json!({"t": klartext(&c[1]), "s": c[2]}))
+    let gate = long.split_once("## Alpha gate").map_or("", |t| t.1);
+    let gate = gate.split("**Result").next().unwrap_or_default();
+    let gate: Vec<Value> = re!(r"(?m)^\| (.+?) \| \**(yes|no|partial|unverified)\b")
+        .captures_iter(gate)
+        .map(|c| json!({"t": plain_text(&c[1]), "s": c[2]}))
         .collect();
-    let datum = re!(r"Last updated:\*\* (\d{4}-\d\d-\d\d)")
-        .captures(kurz)
+    let date = re!(r"Last updated:\*\* (\d{4}-\d\d-\d\d)")
+        .captures(short)
         .map(|c| c[1].to_string());
     json!({
-        "stunden": stunden,
-        "tor": tor,
-        "bereit": prozentzahl(re!(r"Ready for real work\*{0,2} \| \*\*~?(\d+) ?%"), kurz),
-        "beta": prozentzahl(re!(r"Beta needs ~?(\d+) ?% ready"), lang),
-        "datum": datum,
+        "stunden": hours,
+        "tor": gate,
+        "bereit": percent_in(re!(r"Ready for real work\*{0,2} \| \*\*~?(\d+) ?%"), short),
+        "beta": percent_in(re!(r"Beta needs ~?(\d+) ?% ready"), long),
+        "datum": date,
     })
 }
 
-/// `LoopCraft`: Tabelle M0 bis M15. Nur ein „Done“ am Anfang zählt als erledigt.
-fn lies_meilensteine(text: &str) -> Value {
-    let schritte: Vec<Value> = re!(r"(?m)^\| (M\d+) \| (.+?) \| (.+?) \|\s*$")
+fn read_milestones(text: &str) -> Value {
+    let steps: Vec<Value> = re!(r"(?m)^\| (M\d+) \| (.+?) \| (.+?) \|\s*$")
         .captures_iter(text)
         .map(|c| {
-            let stand = klartext(&c[3]);
-            let mut kurz: String = stand.chars().take(600).collect();
-            if kurz.len() < stand.len() {
-                kurz.push('…');
+            let state = plain_text(&c[3]);
+            let mut short: String = state.chars().take(600).collect();
+            if short.len() < state.len() {
+                short.push('…');
             }
-            let s = if stand.starts_with("Done") {
+            let s = if state.starts_with("Done") {
                 "done"
             } else {
                 "doing"
             };
-            json!({"nr": c[1], "t": klartext(&c[2]), "text": kurz, "s": s})
+            json!({"nr": c[1], "t": plain_text(&c[2]), "text": short, "s": s})
         })
         .collect();
-    let bereit = prozentzahl(re!(r"Overall: roughly (\d+)%"), text);
-    json!({"art": "meilensteine", "schritte": schritte, "bereit": bereit})
+    let ready = percent_in(re!(r"Overall: roughly (\d+)%"), text);
+    json!({"art": "meilensteine", "schritte": steps, "bereit": ready})
 }
 
-/// Tabellenzeilen im Abschnitt `kopf`, bis zur nächsten Überschrift ab Ebene 2.
-fn tabelle(text: &str, kopf: &str) -> Vec<Vec<String>> {
+fn table(text: &str, head: &str) -> Vec<Vec<String>> {
     text.lines()
-        .skip_while(|z| !z.strip_prefix("## ").is_some_and(|t| t.starts_with(kopf)))
+        .skip_while(|z| !z.strip_prefix("## ").is_some_and(|t| t.starts_with(head)))
         .skip(1)
         .take_while(|z| !re!("^#{2,} ").is_match(z))
         .filter_map(|z| z.trim_end().strip_prefix('|')?.strip_suffix('|'))
         .filter(|z| !z.is_empty())
-        // Ein \| gehört zum Text der Zelle
         .map(|z| {
             z.replace(r"\|", "\0")
                 .split('|')
-                .map(|t| klartext(&t.replace('\0', r"\|")))
+                .map(|t| plain_text(&t.replace('\0', r"\|")))
                 .collect()
         })
         .filter(|z: &Vec<String>| z.len() > 1)
         .collect()
 }
 
-/// Die gemeinsamen Tabellen der Craft-Roadmaps: „Headline numbers“ und „By dimension“.
-fn lies_kennzahlen(text: &str) -> Option<Value> {
-    let prozent = |s: &str| -> Option<f64> {
+fn read_headline_numbers(text: &str) -> Option<Value> {
+    let percent = |s: &str| -> Option<f64> {
         let c = re!(r"(\d+(?:\.\d+)?)( ?[–-] ?\d+(?:\.\d+)?)? ?%").captures(s)?;
-        // Ein Bereich wie „40–50 %“ ist kein Einzelwert
+
         if c.get(2).is_some() {
             return None;
         }
-        let wert: f64 = c[1].parse().ok()?;
-        Some(wert.min(100.0))
+        let value: f64 = c[1].parse().ok()?;
+        Some(value.min(100.0))
     };
-    let kurz = |s: &str, n: usize| s.chars().take(n).collect::<String>();
-    let reif = |z: &Value| {
+    let short = |s: &str, n: usize| s.chars().take(n).collect::<String>();
+    let is_ready = |z: &Value| {
         z["t"]
             .as_str()
             .is_some_and(|t| t.to_lowercase().contains("ready for real work"))
     };
-    let mut zahlen: Vec<Value> = vec![];
-    let mut stunden = Map::new();
-    let mut wiederholt = false;
-    for z in tabelle(text, "Headline numbers") {
-        let (name, wert) = (&z[0], &z[1]);
-        let klein = name.to_lowercase();
-        if klein == "audience" {
-            // Zweite Tabelle: dieselben Zielgruppen noch einmal, nur mit Stunden
-            wiederholt = zahlen.iter().any(reif);
+    let mut numbers: Vec<Value> = vec![];
+    let mut hours = Map::new();
+    let mut repeated = false;
+    for z in table(text, "Headline numbers") {
+        let (name, value) = (&z[0], &z[1]);
+        let lower = name.to_lowercase();
+        if lower == "audience" {
+            repeated = numbers.iter().any(is_ready);
         } else if let Some(m) =
-            re!(r"^(?:remaining )?to (alpha|beta|full parity)$").captures(&klein)
+            re!(r"^(?:remaining )?to (alpha|beta|full parity)$").captures(&lower)
         {
-            if let Some(h) = re!(r"\d[\d,]*(?: ?[–-] ?\d[\d,]*)?").find(wert) {
-                stunden.insert(m[1].into(), h.as_str().into());
+            if let Some(h) = re!(r"\d[\d,]*(?: ?[–-] ?\d[\d,]*)?").find(value) {
+                hours.insert(m[1].into(), h.as_str().into());
             }
-        } else if !wiederholt
-            && let Some(p) = prozent(wert)
-            && klein.starts_with(|c: char| c.is_ascii_lowercase())
-            && !klein.starts_with("remaining ")
+        } else if !repeated
+            && let Some(p) = percent(value)
+            && lower.starts_with(|c: char| c.is_ascii_lowercase())
+            && !lower.starts_with("remaining ")
         {
-            zahlen.push(json!({"t": kurz(name, 140), "p": p, "x": kurz(wert, 200)}));
+            numbers.push(json!({"t": short(name, 140), "p": p, "x": short(value, 200)}));
         }
     }
-    let mut bereiche: Vec<Value> = vec![];
-    for z in tabelle(text, "By dimension") {
-        if let Some(p) = prozent(&z[1]) {
+    let mut areas: Vec<Value> = vec![];
+    for z in table(text, "By dimension") {
+        if let Some(p) = percent(&z[1]) {
             let h = z[2..].iter().filter(|z| !z.contains('%')).find_map(|z| {
                 re!(r"^~?(\d[\d,]*(?: ?[–-] ?\d[\d,]*)?)")
                     .captures(z)
                     .map(|c| c[1].to_string())
             });
-            bereiche.push(json!({"t": kurz(&z[0], 140), "p": p, "h": h}));
+            areas.push(json!({"t": short(&z[0], 140), "p": p, "h": h}));
         }
     }
-    if zahlen.is_empty() && bereiche.is_empty() {
+    if numbers.is_empty() && areas.is_empty() {
         return None;
     }
-    let bereit = zahlen.iter().find(|z| reif(z)).map(|z| z["p"].clone());
+    let ready = numbers.iter().find(|z| is_ready(z)).map(|z| z["p"].clone());
     Some(json!({
-        "art": "zahlen", "zahlen": zahlen, "bereiche": bereiche, "stunden": stunden, "bereit": bereit,
+        "art": "zahlen", "zahlen": numbers, "bereiche": areas, "stunden": hours, "bereit": ready,
     }))
 }
 
-struct Zeile {
+struct BugRow {
     n: i64,
-    titel: String,
-    grad: String,
+    title: String,
+    severity: String,
     text: String,
-    behoben: bool,
-    /// Nummern im eigenen Repo, ohne Verweise auf andere (storytold/winit#56)
-    nennt: Vec<i64>,
+    fixed: bool,
+
+    mentions: Vec<i64>,
 }
 
-/// Zeilen der Tabellen in der Fehlerliste. Nur Tabellen unter „Looks fixed“ haben keine Schwere.
-fn lies_fehlerliste(text: &str) -> Vec<Zeile> {
-    let (mut aus, mut behoben) = (vec![], false);
-    for zeile in text.lines() {
-        if zeile.starts_with("## ") {
-            behoben = zeile.starts_with("## Looks fixed");
+fn read_bug_list(text: &str) -> Vec<BugRow> {
+    let (mut out, mut fixed) = (vec![], false);
+    for line in text.lines() {
+        if line.starts_with("## ") {
+            fixed = line.starts_with("## Looks fixed");
         }
-        let zellen: Vec<&str> = zeile
+        let cells: Vec<&str> = line
             .trim()
             .trim_matches('|')
             .split('|')
             .map(str::trim)
             .collect();
-        if !zeile.starts_with("| #") || zellen.len() != if behoben { 2 } else { 4 } {
+        if !line.starts_with("| #") || cells.len() != if fixed { 2 } else { 4 } {
             continue;
         }
-        let letzte = zellen[zellen.len() - 1];
-        for c in re!(r"#(\d+)").captures_iter(zellen[0]) {
-            let Some(n) = gueltige_nummer(&c[1]) else { continue };
-            aus.push(Zeile {
+        let last_cell = cells[cells.len() - 1];
+        for c in re!(r"#(\d+)").captures_iter(cells[0]) {
+            let Some(n) = valid_number(&c[1]) else {
+                continue;
+            };
+            out.push(BugRow {
                 n,
-                titel: if behoben {
+                title: if fixed {
                     String::new()
                 } else {
-                    klartext(zellen[1])
+                    plain_text(cells[1])
                 },
-                grad: if behoben {
+                severity: if fixed {
                     String::new()
                 } else {
-                    zellen[2].into()
+                    cells[2].into()
                 },
-                text: letzte.into(),
-                behoben,
-                nennt: re!(r"(?:^|[^\w/])#(\d+)")
-                    .captures_iter(letzte)
-                    .filter_map(|c| gueltige_nummer(&c[1]))
+                text: last_cell.into(),
+                fixed,
+                mentions: re!(r"(?:^|[^\w/])#(\d+)")
+                    .captures_iter(last_cell)
+                    .filter_map(|c| valid_number(&c[1]))
                     .collect(),
             });
         }
     }
-    aus
+    out
 }
 
-/// Wer zuletzt schrieb, dass er den Fehler übernimmt, und es nicht zurücknahm. Ein Hinweis, kein Beweis.
-fn meldet_sich(kommentare: &[&Value]) -> Option<Value> {
-    let nimmt = re!(
+fn find_claim(comments: &[&Value]) -> Option<Value> {
+    let takes = re!(
         r"(?i)\bI(?:'ll| will|'d like to|'m| am) (?:(?:take|taking|work|working|pick|picking) (?:this|it|the|on|up)|do this)\b|(?:^|[.!\n] ?)(?:taking|working on|picking up|claiming) (?:this|it|the)\b"
     );
-    let gibt_ab = re!(
+    let gives_up = re!(
         r"(?i)\bwithdraw(?:ing)? my (?:claim|take)\b|letting (?:this|it)\b.{0,12}\bgo\b|no longer working|\bnot working on (?:this|it)\b"
     );
-    let mut offen = Map::new();
-    for k in kommentare
+    let mut open = Map::new();
+    for k in comments
         .iter()
         .filter(|k| k["author"]["__typename"] == "User")
     {
-        let Some(wer) = k["author"]["login"].as_str() else {
+        let Some(who) = k["author"]["login"].as_str() else {
             continue;
         };
         let text = k["body"].as_str().unwrap_or_default().replace('’', "'");
@@ -467,39 +453,42 @@ fn meldet_sich(kommentare: &[&Value]) -> Option<Value> {
             .filter(|z| !z.starts_with('>'))
             .collect::<Vec<_>>()
             .join("\n");
-        if gibt_ab.is_match(&text) {
-            offen.shift_remove(wer);
-        } else if nimmt.is_match(&text) {
-            offen.insert(wer.into(), json!({"a": wer, "zeit": k["createdAt"]}));
+        if gives_up.is_match(&text) {
+            open.shift_remove(who);
+        } else if takes.is_match(&text) {
+            open.insert(who.into(), json!({"a": who, "zeit": k["createdAt"]}));
         }
     }
-    spaetester(offen.values(), "zeit").cloned()
+    latest_by(open.values(), "zeit").cloned()
 }
 
-/// Stand eines Fehlers aus GitHub: zu, PR offen, gemeldet oder frei.
-fn bewerte_fehler(f: &Zeile, i: &Value, prs: &BTreeMap<i64, &Value>) -> R<Value> {
-    let mut offene: BTreeMap<i64, &Value> = BTreeMap::new();
-    for p in knoten(i, "closedByPullRequestsReferences")? {
-        offene.insert(zahl(p, "number")?, p);
+fn rate_bug(f: &BugRow, i: &Value, prs: &BTreeMap<i64, &Value>) -> R<Value> {
+    let mut open_prs: BTreeMap<i64, &Value> = BTreeMap::new();
+    for p in list_nodes(i, "closedByPullRequestsReferences")? {
+        open_prs.insert(int(p, "number")?, p);
     }
-    offene.extend(f.nennt.iter().filter_map(|n| prs.get(n).map(|p| (*n, *p))));
-    offene.retain(|_, p| p["state"] == "OPEN");
-    let wer = match knoten(i, "assignees")?.first() {
+    open_prs.extend(
+        f.mentions
+            .iter()
+            .filter_map(|n| prs.get(n).map(|p| (*n, *p))),
+    );
+    open_prs.retain(|_, p| p["state"] == "OPEN");
+    let who = match list_nodes(i, "assignees")?.first() {
         Some(x) => Some(json!({"a": x["login"], "zeit": null})),
-        None => meldet_sich(&knoten(i, "comments")?),
+        None => find_claim(&list_nodes(i, "comments")?),
     };
-    let stand = if i["state"] == "CLOSED" {
+    let state = if i["state"] == "CLOSED" {
         "closed"
-    } else if f.behoben {
+    } else if f.fixed {
         "fixed"
-    } else if !offene.is_empty() {
+    } else if !open_prs.is_empty() {
         "doing"
-    } else if wer.is_some() {
+    } else if who.is_some() {
         "claimed"
     } else {
         "open"
     };
-    let prs: Vec<Value> = offene
+    let prs: Vec<Value> = open_prs
         .iter()
         .map(|(n, p)| {
             json!({
@@ -509,149 +498,141 @@ fn bewerte_fehler(f: &Zeile, i: &Value, prs: &BTreeMap<i64, &Value>) -> R<Value>
         })
         .collect();
     Ok(json!({
-        "n": f.n, "grad": f.grad, "text": f.text,
-        "t": if f.titel.is_empty() { text(i, "title")? } else { &f.titel },
-        "s": stand,
-        "wer": wer.filter(|_| stand == "claimed"),
+        "n": f.n, "grad": f.severity, "text": f.text,
+        "t": if f.title.is_empty() { text(i, "title")? } else { &f.title },
+        "s": state,
+        "wer": who.filter(|_| state == "claimed"),
         "prs": prs,
     }))
 }
 
-/// Die Fehlerliste mit dem heutigen Stand; ein Fehler steht nur einmal darin.
-fn lade_fehler(karte: &Karte, text: &str) -> R<Vec<Value>> {
-    let mut zeilen: Vec<Zeile> = vec![];
-    for z in lies_fehlerliste(text) {
-        match zeilen.iter_mut().find(|x| x.n == z.n) {
-            Some(alt) => *alt = z,
-            None => zeilen.push(z),
+fn load_bugs(app: &App, text: &str) -> R<Vec<Value>> {
+    let mut rows: Vec<BugRow> = vec![];
+    for z in read_bug_list(text) {
+        match rows.iter_mut().find(|x| x.n == z.n) {
+            Some(old) => *old = z,
+            None => rows.push(z),
         }
     }
-    if zeilen.is_empty() {
+    if rows.is_empty() {
         return Ok(vec![]);
     }
     let pr = "number state isDraft author{login} repository{name}";
-    let mut felder = String::new();
-    for f in &zeilen {
-        // 100 statt 30: eine Übernahme steht oft weiter oben als die letzten Kommentare
-        felder += &format!(
+    let mut fields = String::new();
+    for f in &rows {
+        fields += &format!(
             "i{n}:issue(number:{n}){{title state assignees(first:3){{nodes{{login}}}}\
              closedByPullRequestsReferences(first:5){{nodes{{{pr}}}}}\
              comments(last:100){{nodes{{createdAt body author{{login __typename}}}}}}}}",
             n = f.n
         );
     }
-    let nummern: BTreeSet<i64> = zeilen
+    let numbers: BTreeSet<i64> = rows
         .iter()
-        .flat_map(|f| f.nennt.iter().copied())
+        .flat_map(|f| f.mentions.iter().copied())
         .collect();
-    for n in &nummern {
-        felder += &format!("p{n}:pullRequest(number:{n}){{{pr}}}");
+    for n in &numbers {
+        fields += &format!("p{n}:pullRequest(number:{n}){{{pr}}}");
     }
-    let frage = format!("{{repository(owner:\"{ORG}\",name:\"soundcraft\"){{{felder}}}}}");
-    let antwort = karte.gh(&frage, json!({}), true)?;
-    let g = &antwort["repository"];
+    let query = format!("{{repository(owner:\"{ORG}\",name:\"soundcraft\"){{{fields}}}}}");
+    let answer = app.gh(&query, json!({}), true)?;
+    let g = &answer["repository"];
     if !g.is_object() {
-        return Err("Fehlerliste ohne Antwort".into());
+        return Err("bug list without answer".into());
     }
-    let prs: BTreeMap<i64, &Value> = nummern
+    let prs: BTreeMap<i64, &Value> = numbers
         .iter()
         .map(|n| (*n, &g[format!("p{n}")]))
         .filter(|(_, p)| !p.is_null())
         .collect();
-    zeilen
-        .iter()
+    rows.iter()
         .map(|f| (f, &g[format!("i{}", f.n)]))
         .filter(|(_, i)| !i.is_null())
-        .map(|(f, i)| bewerte_fehler(f, i, &prs))
+        .map(|(f, i)| rate_bug(f, i, &prs))
         .collect()
 }
 
-/// `plan` merkt sich die Pakete je Schritt: Fällt der fremde Hub aus, kommt nur ihre Liste von früher.
-fn lade_soundcraft(karte: &Karte, prs: &[Value], plan: &Mutex<Map<String, Value>>) -> R<Value> {
-    let schritt = |name: &&str| -> R<Vec<Value>> {
-        let geladen = lade_hub(karte, name);
-        let mut plan = karte.sperre(plan);
-        match geladen {
-            Ok(pakete) => {
-                plan.insert((*name).into(), pakete.clone().into());
-                Ok(pakete)
+fn load_soundcraft(app: &App, prs: &[Value], plan: &Mutex<Map<String, Value>>) -> R<Value> {
+    let step = |name: &&str| -> R<Vec<Value>> {
+        let loaded = load_hub(app, name);
+        let mut plan = app.lock(plan);
+        match loaded {
+            Ok(packages) => {
+                plan.insert((*name).into(), packages.clone().into());
+                Ok(packages)
             }
             Err(e) => {
-                let alt = plan
+                let old = plan
                     .get(*name)
                     .and_then(Value::as_array)
                     .cloned()
                     .ok_or_else(|| e.clone())?;
-                karte.log("ERROR", &format!("Plan {name}: {e}"));
-                karte.melde("plan");
-                Ok(alt)
+                app.log("ERROR", &format!("Plan {name}: {e}"));
+                app.report("plan");
+                Ok(old)
             }
         }
     };
     let (g, hub) = thread::scope(|s| {
-        let g = s.spawn(|| karte.gh(Q_SC, json!({"org": ORG, "fehler": FEHLERLISTE}), false));
-        let hub: R<Vec<_>> = parallel(&HUB_SCHRITTE, schritt).into_iter().collect();
-        Ok::<_, Fehler>((warte(g)?, hub?))
+        let g = s.spawn(|| app.gh(Q_SC, json!({"org": ORG, "bugs": BUG_LIST_ISSUE}), false));
+        let hub: R<Vec<_>> = parallel(&HUB_STEPS, step).into_iter().collect();
+        Ok::<_, Error>((wait_for(g)?, hub?))
     })?;
     let g = &g["repository"];
-    let kommentare = knoten(&g["issue"], "comments")?;
-    let ziel = kommentare
+    let comments = list_nodes(&g["issue"], "comments")?;
+    let target = comments
         .iter()
-        .find(|k| k["databaseId"] == ZIELLINIEN)
-        .ok_or("Kommentar mit den Ziellinien fehlt")?;
-    let ziel = lies_ziellinien(text(ziel, "body")?);
+        .find(|k| k["databaseId"] == FINISH_LINES_COMMENT)
+        .ok_or("finish lines comment missing")?;
+    let target = read_finish_lines(text(target, "body")?);
     let refs = hub
         .iter()
         .flatten()
-        .flat_map(|p| liste(&p["refs"]))
+        .flat_map(|p| items(&p["refs"]))
         .filter_map(Value::as_str);
-    let refs = lade_refs(karte, &refs.collect())?;
-    let ich = karte.ich();
-    let mut schritte = vec![];
-    for (nr, pakete) in (1..).zip(&hub) {
-        let (titel, pruef) = ziel.get(&nr).ok_or_else(|| format!("Schritt {nr} fehlt"))?;
-        let pakete: Vec<Value> = pakete
+    let refs = load_refs(app, &refs.collect())?;
+    let me = app.me();
+    let mut steps = vec![];
+    for (number, packages) in (1..).zip(&hub) {
+        let (title, checks) = target
+            .get(&number)
+            .ok_or_else(|| format!("step {number} missing"))?;
+        let packages: Vec<Value> = packages
             .iter()
-            .map(|p| bewerte_paket(p, &refs, prs, &ich))
+            .map(|p| rate_package(p, &refs, prs, &me))
             .collect();
-        schritte.push(json!({"t": titel, "pruef": pruef, "nr": nr, "pakete": pakete}));
+        steps.push(json!({"t": title, "pruef": checks, "nr": number, "pakete": packages}));
     }
     Ok(json!({
         "art": "phasen",
-        "schritte": schritte,
-        "danach": lies_danach(text(&g["kurz"], "text")?, text(&g["lang"], "text")?),
-        "fehler": lade_fehler(karte, g["fehler"]["body"].as_str().unwrap_or_default())?,
-        "fehlerliste": FEHLERLISTE,
+        "schritte": steps,
+        "danach": read_outlook(text(&g["short"], "text")?, text(&g["long"], "text")?),
+        "fehler": load_bugs(app, g["bugs"]["body"].as_str().unwrap_or_default())?,
+        "fehlerliste": BUG_LIST_ISSUE,
     }))
 }
 
-/// Roadmap eines Projekts; null, wenn es keine lesbare hat.
-pub fn lade(
-    karte: &Karte,
-    repo: &str,
-    prs: &[Value],
-    plan: &Mutex<Map<String, Value>>,
-) -> R<Value> {
+pub fn load(app: &App, repo: &str, prs: &[Value], plan: &Mutex<Map<String, Value>>) -> R<Value> {
     if repo == "soundcraft" {
-        return lade_soundcraft(karte, prs, plan);
+        return load_soundcraft(app, prs, plan);
     }
-    let antwort = karte.gh(Q_ROADMAP, json!({"org": ORG, "repo": repo}), false)?;
-    if !antwort["repository"].is_object() {
-        return Err("Repo ohne Antwort".into());
+    let answer = app.gh(Q_ROADMAP, json!({"org": ORG, "repo": repo}), false)?;
+    if !answer["repository"].is_object() {
+        return Err("repo without answer".into());
     }
-    let datei = antwort["repository"]["kurz"]["text"]
+    let file = answer["repository"]["short"]["text"]
         .as_str()
         .unwrap_or_default()
         .replace('\r', "");
     if repo == "loopcraft" {
-        let meilensteine = lies_meilensteine(&datei);
-        // Ohne Zeilen bliebe der Reiter leer; so meldet die Seite den Ausfall
-        if liste(&meilensteine["schritte"]).is_empty() {
-            return Err("ROADMAP.md ohne Meilensteine".into());
+        let milestones = read_milestones(&file);
+
+        if items(&milestones["schritte"]).is_empty() {
+            return Err("ROADMAP.md without milestones".into());
         }
-        return Ok(meilensteine);
+        return Ok(milestones);
     }
-    Ok(lies_kennzahlen(&datei).unwrap_or(Value::Null))
+    Ok(read_headline_numbers(&file).unwrap_or(Value::Null))
 }
 
 #[cfg(test)]
@@ -659,15 +640,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hub_seite() {
+    fn hub_page() {
         let gh = "https://github.com/storytold/soundcraft/issues/";
-        let seite = format!(
+        let page = format!(
             r##"<li><span class="code">1.4</span><a class="title" href="/plan/stability/s1-4">Keep &amp; ask</a><span class="pill">Size <!-- -->S</span><div>Why&#x27;s</div><div class="dim">In hand: x <a href="{gh}2027">#2027</a></div></li>"##
         );
-        let p = &lies_hub_seite(&seite)[0];
-        let felder = (&p["nr"], &p["t"], &p["g"], &p["text"]);
+        let p = &read_hub_page(&page)[0];
+        let fields = (&p["nr"], &p["t"], &p["g"], &p["text"]);
         assert_eq!(
-            felder,
+            fields,
             (
                 &json!("1.4"),
                 &json!("Keep & ask"),
@@ -682,194 +663,200 @@ mod tests {
     }
 
     #[test]
-    fn nummern_ausserhalb_der_grenze_fallen_weg() {
+    fn out_of_range_numbers_are_dropped() {
         let gh = "https://github.com/storytold/soundcraft/issues/";
-        let seite = format!(
+        let page = format!(
             r##"<li><span class="code">1.4</span><a class="title" href="/plan/stability/s1-4">T</a><div class="dim"><a href="{gh}99999999999">a</a> <a href="{gh}0">b</a> <a href="{gh}2027">c</a></div></li>"##
         );
-        let p = &lies_hub_seite(&seite)[0];
+        let p = &read_hub_page(&page)[0];
         assert_eq!(p["refs"], json!(["soundcraft#2027"]));
 
-        let text = "| #817 | Control | wrong | offen seit #2915, #99999999999 |\n\
-            | #99999999999 | Alt | hoch | x |";
-        let zeilen = lies_fehlerliste(text);
+        let text = "| #817 | Control | wrong | open since #2915, #99999999999 |\n\
+            | #99999999999 | Old | high | x |";
+        let rows = read_bug_list(text);
         assert_eq!(
-            (zeilen.len(), zeilen[0].n, &zeilen[0].nennt[..]),
+            (rows.len(), rows[0].n, &rows[0].mentions[..]),
             (1, 817, &[2915][..])
         );
     }
 
     #[test]
-    fn stand_eines_pakets() {
-        let e = |pr: bool, s: &str, gut: bool, a: Value| json!({"pr": pr, "s": s, "gut": gut, "a": a, "t": "T"});
-        let stand = |refs: &[(&str, &Value)], prs: &[Value], hand: bool| {
-            let namen: Vec<&str> = refs.iter().map(|r| r.0).collect();
+    fn package_state() {
+        let e = |pr: bool, s: &str, good: bool, a: Value| json!({"pr": pr, "s": s, "gut": good, "a": a, "t": "T"});
+        let state = |refs: &[(&str, &Value)], prs: &[Value], in_hand: bool| {
+            let names: Vec<&str> = refs.iter().map(|r| r.0).collect();
             let refs = refs
                 .iter()
                 .map(|(k, v)| (k.to_string(), (*v).clone()))
                 .collect();
-            bewerte_paket(&json!({"refs": namen, "hand": hand}), &refs, prs, "ich")
+            rate_package(&json!({"refs": names, "hand": in_hand}), &refs, prs, "me")
         };
         let (i, p) = ("soundcraft#9", "soundcraft#10");
-        let zu = &e(false, "CLOSED", true, Value::Null);
-        let auf = &e(false, "OPEN", false, Value::Null);
-        let pr = |s, gut| e(true, s, gut, json!("x"));
-        assert_eq!(stand(&[], &[], false)["s"], "open");
-        assert_eq!(stand(&[], &[], true)["s"], "doing");
-        assert_eq!(stand(&[(i, auf)], &[], false)["s"], "open");
-        assert_eq!(stand(&[(i, zu)], &[], false)["s"], "done");
+        let closed = &e(false, "CLOSED", true, Value::Null);
+        let opened = &e(false, "OPEN", false, Value::Null);
+        let pr = |s, good| e(true, s, good, json!("x"));
+        assert_eq!(state(&[], &[], false)["s"], "open");
+        assert_eq!(state(&[], &[], true)["s"], "doing");
+        assert_eq!(state(&[(i, opened)], &[], false)["s"], "open");
+        assert_eq!(state(&[(i, closed)], &[], false)["s"], "done");
         assert_eq!(
-            stand(&[(i, &e(false, "CLOSED", false, Value::Null))], &[], false)["s"],
+            state(&[(i, &e(false, "CLOSED", false, Value::Null))], &[], false)["s"],
             "open"
         );
         assert_eq!(
-            stand(&[(i, zu), (p, &pr("CLOSED", false))], &[], false)["s"],
+            state(&[(i, closed), (p, &pr("CLOSED", false))], &[], false)["s"],
             "done"
         );
         assert_eq!(
-            stand(&[(i, zu), (p, &pr("OPEN", false))], &[], false)["s"],
+            state(&[(i, closed), (p, &pr("OPEN", false))], &[], false)["s"],
             "doing"
         );
         assert_eq!(
-            stand(&[(i, auf), (p, &pr("MERGED", true))], &[], false)["s"],
+            state(&[(i, opened), (p, &pr("MERGED", true))], &[], false)["s"],
             "doing"
         );
-        let ziele = stand(
-            &[(p, &pr("OPEN", false)), ("soundcraft#1", zu), (i, auf)],
+        let targets = state(
+            &[
+                (p, &pr("OPEN", false)),
+                ("soundcraft#1", closed),
+                (i, opened),
+            ],
             &[],
             false,
         );
-        let ids: Vec<&Value> = liste(&ziele["links"]).iter().map(|x| &x["id"]).collect();
+        let ids: Vec<&Value> = items(&targets["links"]).iter().map(|x| &x["id"]).collect();
         assert_eq!(ids, [i, "soundcraft#1", p]);
 
-        let schliesst = json!([{"r": "soundcraft", "n": 9}]);
-        let neu = json!({"r": "soundcraft", "n": 11, "s": "waiting", "a": "ich", "i": schliesst});
-        let x = stand(&[(i, auf)], &[neu], false);
+        let closes = json!([{"r": "soundcraft", "n": 9}]);
+        let incoming = json!({"r": "soundcraft", "n": 11, "s": "waiting", "a": "me", "i": closes});
+        let x = state(&[(i, opened)], &[incoming], false);
         assert_eq!(
             (&x["s"], &x["mein"], &x["frei"]),
             (&json!("doing"), &json!(true), &json!(false))
         );
-        assert_eq!(x["prs"], json!([{"id": "soundcraft#11", "a": "ich"}]));
-        assert_eq!(stand(&[(i, auf)], &[], false)["frei"], true);
-        let mut vergeben = auf.clone();
-        vergeben["vergeben"] = json!(true);
-        assert_eq!(stand(&[(i, &vergeben)], &[], false)["frei"], false);
+        assert_eq!(x["prs"], json!([{"id": "soundcraft#11", "a": "me"}]));
+        assert_eq!(state(&[(i, opened)], &[], false)["frei"], true);
+        let mut assigned = opened.clone();
+        assigned["vergeben"] = json!(true);
+        assert_eq!(state(&[(i, &assigned)], &[], false)["frei"], false);
 
-        // soundcraft#99 kennt GitHub nicht: die Arbeit ist unbekannt, also nicht erledigt
-        let mut bekannt = Map::new();
-        bekannt.insert("soundcraft#9".into(), zu.clone());
-        let luecke = json!({"refs": ["soundcraft#9", "soundcraft#99"], "hand": false});
-        assert_eq!(bewerte_paket(&luecke, &bekannt, &[], "ich")["s"], "open");
+        let mut known = Map::new();
+        known.insert("soundcraft#9".into(), closed.clone());
+        let gap = json!({"refs": ["soundcraft#9", "soundcraft#99"], "hand": false});
+        assert_eq!(rate_package(&gap, &known, &[], "ich")["s"], "open");
     }
 
     #[test]
-    fn fehlerliste() {
+    fn bug_list() {
         let text = "| #1 | alt | crash | x | y | z |\n## Free\n| Issue | Bug | Severity | What is left |\n|---|---|---|---|\n\
             | #817 | Control: stall | wrong result | open since #2915 (storytold/winit#56) |\n\
             ## Looks fixed on `main`\n| #5 | the handles work |\n| #708, #710 | old |\n## Rest\n- #3";
-        let zeilen = lies_fehlerliste(text);
-        let kurz: Vec<_> = zeilen.iter().map(|f| (f.n, f.behoben)).collect();
-        assert_eq!(kurz, [(817, false), (5, true), (708, true), (710, true)]);
+        let rows = read_bug_list(text);
+        let short: Vec<_> = rows.iter().map(|f| (f.n, f.fixed)).collect();
+        assert_eq!(short, [(817, false), (5, true), (708, true), (710, true)]);
         assert_eq!(
-            (zeilen[0].grad.as_str(), &zeilen[0].nennt[..]),
+            (rows[0].severity.as_str(), &rows[0].mentions[..]),
             ("wrong result", &[2915][..])
         );
 
-        let k = |wer: &str, text: &str, art: &str| {
-            let von = json!({"login": wer, "__typename": art});
-            json!({"author": von, "body": text, "createdAt": "2026-12-22"})
+        let k = |who: &str, text: &str, kind: &str| {
+            let by = json!({"login": who, "__typename": kind});
+            json!({"author": by, "body": text, "createdAt": "2026-12-22"})
         };
-        let zu = |n: i64, state: &str| {
+        let closed = |n: i64, state: &str| {
             json!({"number": n, "state": state, "isDraft": false, "author": {"login": "x"},
                 "repository": {"name": "soundcraft"}})
         };
-        let stand = |f: &Zeile, kommentare: Value, felder: Value, pr: Option<&Value>| {
+        let state = |f: &BugRow, comments: Value, fields: Value, pr: Option<&Value>| {
             let mut i = json!({
                 "title": "T", "state": "OPEN", "assignees": {"nodes": []},
-                "closedByPullRequestsReferences": {"nodes": []}, "comments": {"nodes": kommentare},
+                "closedByPullRequestsReferences": {"nodes": []}, "comments": {"nodes": comments},
             });
-            for (k, v) in felder.as_object().unwrap() {
+            for (k, v) in fields.as_object().unwrap() {
                 i[k] = v.clone();
             }
-            bewerte_fehler(f, &i, &pr.map(|p| (2915, p)).into_iter().collect()).unwrap()
+            rate_bug(f, &i, &pr.map(|p| (2915, p)).into_iter().collect()).unwrap()
         };
-        let (frei, behoben) = (&zeilen[0], &zeilen[1]);
-        let nichts = || json!({});
-        let nimmt = k("anna", "I’ll take the second half", "User");
-        assert_eq!(stand(frei, json!([]), nichts(), None)["s"], "open");
-        let x = stand(frei, json!([nimmt]), nichts(), None);
+        let (free, fixed) = (&rows[0], &rows[1]);
+        let nothing = || json!({});
+        let takes = k("anna", "I’ll take the second half", "User");
+        assert_eq!(state(free, json!([]), nothing(), None)["s"], "open");
+        let x = state(free, json!([takes]), nothing(), None);
         assert_eq!(
             (&x["s"], &x["wer"]["a"]),
             (&json!("claimed"), &json!("anna"))
         );
-        let zurueck = k("anna", "Withdrawing my claim: I'll run it", "User");
+        let withdrawn = k("anna", "Withdrawing my claim: I'll run it", "User");
         assert_eq!(
-            stand(frei, json!([nimmt, zurueck]), nichts(), None)["s"],
+            state(free, json!([takes, withdrawn]), nothing(), None)["s"],
             "open"
         );
-        let zitat = k("ben", "> I'll take this\nGo for it", "User");
+        let quote = k("ben", "> I'll take this\nGo for it", "User");
         let bot = k("b", "I'll take it", "Bot");
         assert_eq!(
-            stand(frei, json!([zitat, bot]), nichts(), None)["s"],
+            state(free, json!([quote, bot]), nothing(), None)["s"],
             "open"
         );
-        // „withdrawal“ ist kein Rückzug; „take a look“ ist keine Übernahme
-        let weg = k(
+
+        let tricky = k(
             "anna",
             "I'll take this one, the withdrawal path crash is the tricky part",
             "User",
         );
-        assert_eq!(stand(frei, json!([weg]), nichts(), None)["s"], "claimed");
-        let blick = k("ben", "I'll take a look at the logs first", "User");
-        assert_eq!(stand(frei, json!([blick]), nichts(), None)["s"], "open");
-        let windows = k("anna", "This is not working on Windows", "User");
         assert_eq!(
-            stand(frei, json!([nimmt, windows]), nichts(), None)["s"],
+            state(free, json!([tricky]), nothing(), None)["s"],
             "claimed"
         );
-        let vergeben = json!({"assignees": {"nodes": [{"login": "cleo"}]}});
-        assert_eq!(stand(frei, json!([]), vergeben, None)["wer"]["a"], "cleo");
-        let dazu = json!({"closedByPullRequestsReferences": {"nodes": [zu(9, "OPEN")]}});
-        assert_eq!(stand(frei, json!([nimmt]), dazu, None)["s"], "doing");
+        let look = k("ben", "I'll take a look at the logs first", "User");
+        assert_eq!(state(free, json!([look]), nothing(), None)["s"], "open");
+        let windows = k("anna", "This is not working on Windows", "User");
         assert_eq!(
-            stand(frei, json!([]), nichts(), Some(&zu(2915, "MERGED")))["s"],
+            state(free, json!([takes, windows]), nothing(), None)["s"],
+            "claimed"
+        );
+        let assigned = json!({"assignees": {"nodes": [{"login": "cleo"}]}});
+        assert_eq!(state(free, json!([]), assigned, None)["wer"]["a"], "cleo");
+        let linked = json!({"closedByPullRequestsReferences": {"nodes": [closed(9, "OPEN")]}});
+        assert_eq!(state(free, json!([takes]), linked, None)["s"], "doing");
+        assert_eq!(
+            state(free, json!([]), nothing(), Some(&closed(2915, "MERGED")))["s"],
             "open"
         );
-        let x = stand(frei, json!([]), nichts(), Some(&zu(2915, "OPEN")));
+        let x = state(free, json!([]), nothing(), Some(&closed(2915, "OPEN")));
         assert_eq!(
             x["prs"],
             json!([{"n": 2915, "r": "soundcraft", "a": "x", "entwurf": false}])
         );
-        // Ein Verweis aus einem anderen Repo behält dessen Namen
-        let fremd = json!({"closedByPullRequestsReferences": {"nodes": [
+
+        let foreign = json!({"closedByPullRequestsReferences": {"nodes": [
             {"number": 7, "state": "OPEN", "isDraft": false, "author": {"login": "x"},
                 "repository": {"name": "loopcraft"}}
         ]}});
         assert_eq!(
-            stand(frei, json!([]), fremd, None)["prs"],
+            state(free, json!([]), foreign, None)["prs"],
             json!([{"n": 7, "r": "loopcraft", "a": "x", "entwurf": false}])
         );
-        let x = stand(behoben, json!([]), nichts(), None);
+        let x = state(fixed, json!([]), nothing(), None);
         assert_eq!((&x["s"], &x["t"]), (&json!("fixed"), &json!("T")));
         assert_eq!(
-            stand(behoben, json!([]), json!({"state": "CLOSED"}), None)["s"],
+            state(fixed, json!([]), json!({"state": "CLOSED"}), None)["s"],
             "closed"
         );
     }
 
     #[test]
-    fn roadmap_texte() {
-        let z = lies_ziellinien("### 1. Trust\n- [ ] A\n- [x] B\n### 2. ASIO\n- [ ] C");
+    fn roadmap_texts() {
+        let z = read_finish_lines("### 1. Trust\n- [ ] A\n- [x] B\n### 2. ASIO\n- [ ] C");
         let ok: Vec<&Value> = z[&1].1.iter().map(|p| &p["ok"]).collect();
         assert_eq!(
             (ok, z[&2].0.as_str()),
             (vec![&json!(false), &json!(true)], "ASIO")
         );
-        let kurz = "**Last updated:** 2026-12-12\n| **Ready for real work** | **~40 %** |\n\
+        let short = "**Last updated:** 2026-12-12\n| **Ready for real work** | **~40 %** |\n\
             | Remaining to alpha | **~110–180 Opus";
-        let lang = "## Alpha gate\n| Record | **no** | x |\n| Edit | yes (rough) | x |\n**Result\n\
+        let long = "## Alpha gate\n| Record | **no** | x |\n| Edit | yes (rough) | x |\n**Result\n\
             Beta needs ~75 % ready";
-        let d = lies_danach(kurz, lang);
+        let d = read_outlook(short, long);
         assert_eq!((&d["bereit"], &d["beta"]), (&json!(40), &json!(75)));
         assert_eq!(
             (&d["datum"], &d["stunden"]),
@@ -879,76 +866,81 @@ mod tests {
             d["tor"],
             json!([{"t": "Record", "s": "no"}, {"t": "Edit", "s": "yes"}])
         );
-        let m = lies_meilensteine("| M0 | A | Done |\n| M1 | B | Mostly done: [x](y) |");
-        let s: Vec<&Value> = liste(&m["schritte"]).iter().map(|x| &x["s"]).collect();
+        let m = read_milestones("| M0 | A | Done |\n| M1 | B | Mostly done: [x](y) |");
+        let s: Vec<&Value> = items(&m["schritte"]).iter().map(|x| &x["s"]).collect();
         assert_eq!(s, ["done", "doing"]);
-        let m = lies_meilensteine("| M4 | Latency < 10 ms, throughput > 1 GB/s | Doing |");
-        assert_eq!(m["schritte"][0]["t"], "Latency < 10 ms, throughput > 1 GB/s");
+        let m = read_milestones("| M4 | Latency < 10 ms, throughput > 1 GB/s | Doing |");
+        assert_eq!(
+            m["schritte"][0]["t"],
+            "Latency < 10 ms, throughput > 1 GB/s"
+        );
     }
 
     #[test]
-    fn kennzahlen() {
+    fn headline_numbers() {
         let text = "## Headline numbers (2026)\n| | Value | Kind |\n|---|---|---|\n\
             | **Feature breadth** | **≈ 67%** tier-weighted | measured |\n\
             | **Ready for real work** | **~45%** (40–50%) | x |\n\
             | Remaining to **beta** | **~1,100–1,800 h** | x |\n| 2026-10-14 | 5% faster | note |\n\
             ## By dimension\n| Dimension | Ready | Breadth | Remaining | Doc |\n|---|---:|---|---|---|\n\
             | [UI](x) | ~70% | ~85% | 32–54 h | y |\n| Hardware | — | — | 5 | y |\n## Features\n| A | 1% |\n";
-        let z = lies_kennzahlen(text).unwrap();
-        let zahlen: Vec<_> = liste(&z["zahlen"])
+        let z = read_headline_numbers(text).unwrap();
+        let numbers: Vec<_> = items(&z["zahlen"])
             .iter()
             .map(|x| (&x["t"], &x["p"]))
             .collect();
-        let soll = [
+        let expected = [
             (json!("Feature breadth"), json!(67.0)),
             (json!("Ready for real work"), json!(45.0)),
         ];
-        assert_eq!(zahlen, soll.iter().map(|(a, b)| (a, b)).collect::<Vec<_>>());
+        assert_eq!(
+            numbers,
+            expected.iter().map(|(a, b)| (a, b)).collect::<Vec<_>>()
+        );
         assert_eq!(
             (&z["bereit"], &z["stunden"]),
             (&json!(45.0), &json!({"beta": "1,100–1,800"}))
         );
         assert_eq!(z["bereiche"], json!([{"t": "UI", "p": 70.0, "h": "32–54"}]));
-        // Ein Bereich ist kein Wert: der Balken bleibt aus, statt die obere Grenze zu zeigen
-        let bereich = "## Headline numbers (2026)\n| | Value | Kind |\n|---|---|---|\n\
+
+        let range_text = "## Headline numbers (2026)\n| | Value | Kind |\n|---|---|---|\n\
             | **Feature breadth** | **≈ 67%** | x |\n\
             | **Ready for real work** | **~40–50%** | x |\n";
-        assert!(lies_kennzahlen(bereich).unwrap()["bereit"].is_null());
-        assert!(lies_kennzahlen("# Nothing here").is_none());
+        assert!(read_headline_numbers(range_text).unwrap()["bereit"].is_null());
+        assert!(read_headline_numbers("# Nothing here").is_none());
     }
 
     #[test]
-    fn plan_faellt_aus() {
-        let ziel: String = (1..9).map(|n| format!("### {n}. Schritt\n")).collect();
-        let mut karte = Karte::probe(move |_, _| {
-            let ziel = json!([{"databaseId": ZIELLINIEN, "body": ziel}]);
-            let leer = json!({"text": ""});
-            let issue = json!({"comments": {"nodes": ziel}});
-            Ok(json!({"repository": {"issue": issue, "kurz": leer, "lang": leer, "fehler": null}}))
+    fn plan_fails() {
+        let target: String = (1..9).map(|n| format!("### {n}. Step\n")).collect();
+        let mut app = App::fake(move |_, _| {
+            let target = json!([{"databaseId": FINISH_LINES_COMMENT, "body": target}]);
+            let empty = json!({"text": ""});
+            let issue = json!({"comments": {"nodes": target}});
+            Ok(json!({"repository": {"issue": issue, "short": empty, "long": empty, "bugs": null}}))
         });
-        let seite = r#"<li><span class="code">1.1</span><a class="title" href="/x">T</a></li>"#;
-        karte.webseite = Box::new(move |_| Ok(seite.into()));
+        let page = r#"<li><span class="code">1.1</span><a class="title" href="/x">T</a></li>"#;
+        app.fetch_web = Box::new(move |_| Ok(page.into()));
         let plan = Mutex::new(Map::new());
-        let frisch = lade_soundcraft(&karte, &[], &plan).unwrap();
+        let fresh = load_soundcraft(&app, &[], &plan).unwrap();
         assert_eq!(plan.lock().unwrap().len(), 8);
-        assert!(karte.status.lock().unwrap().fehler.is_empty());
+        assert!(app.status.lock().unwrap().errors.is_empty());
 
-        karte.webseite = Box::new(|_| Err("weg".into()));
-        assert_eq!(lade_soundcraft(&karte, &[], &plan).unwrap(), frisch);
-        assert_eq!(karte.status.lock().unwrap().fehler, ["plan"]);
-        assert!(lade_soundcraft(&karte, &[], &Mutex::default()).is_err());
-        assert_eq!(liste(&frisch["schritte"]).len(), 8);
-        assert_eq!(frisch["schritte"][7]["pakete"][0]["nr"], "1.1");
+        app.fetch_web = Box::new(|_| Err("gone".into()));
+        assert_eq!(load_soundcraft(&app, &[], &plan).unwrap(), fresh);
+        assert_eq!(app.status.lock().unwrap().errors, ["plan"]);
+        assert!(load_soundcraft(&app, &[], &Mutex::default()).is_err());
+        assert_eq!(items(&fresh["schritte"]).len(), 8);
+        assert_eq!(fresh["schritte"][7]["pakete"][0]["nr"], "1.1");
 
-        // Ein Eintrag hat anderes Markup: der Plan bleibt beim Stand von vorher
-        let teilweise = r#"<li class="x"><span class="code">1.2</span><a class="title" href="/y">U</a></li><li><span class="code">1.3</span><a class="title" href="/z">V</a></li>"#;
-        karte.webseite = Box::new(move |_| Ok(teilweise.into()));
-        assert_eq!(lade_soundcraft(&karte, &[], &plan).unwrap(), frisch);
+        let partial = r#"<li class="x"><span class="code">1.2</span><a class="title" href="/y">U</a></li><li><span class="code">1.3</span><a class="title" href="/z">V</a></li>"#;
+        app.fetch_web = Box::new(move |_| Ok(partial.into()));
+        assert_eq!(load_soundcraft(&app, &[], &plan).unwrap(), fresh);
     }
 
     #[test]
-    fn loopcraft_ohne_zeilen() {
-        let karte = Karte::probe(|_, _| Ok(json!({"repository": {"kurz": {"text": ""}}})));
-        assert!(lade(&karte, "loopcraft", &[], &Mutex::default()).is_err());
+    fn loopcraft_without_rows() {
+        let app = App::fake(|_, _| Ok(json!({"repository": {"short": {"text": ""}}})));
+        assert!(load(&app, "loopcraft", &[], &Mutex::default()).is_err());
     }
 }
