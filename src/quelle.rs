@@ -68,26 +68,29 @@ fn starte(befehl: &mut Command, eingabe: &str, frist: Duration) -> std::io::Resu
         let fehler = s.spawn(|| lies(stderr));
         let start = Instant::now();
         let ende = loop {
-            if let Some(ende) = kind.try_wait()? {
-                break Some(ende);
+            let stand = kind.try_wait();
+            if let Ok(Some(ende)) = stand {
+                break Ok(ende);
             }
-            if start.elapsed() > frist {
-                kind.kill()?;
-                kind.wait()?;
-                break None;
+            if stand.is_err() || start.elapsed() > frist {
+                // Auch bei Fehlern beenden: sonst warten die Lesefäden auf ein laufendes Programm
+                let _ = kind.kill();
+                let _ = kind.wait();
+                break match stand {
+                    Err(e) => Err(e),
+                    Ok(_) => Err(std::io::Error::from(ErrorKind::TimedOut)),
+                };
             }
             thread::sleep(Duration::from_millis(20));
         };
         let aus = aus.join().unwrap_or_default();
         let fehler = fehler.join().unwrap_or_default();
-        match ende {
-            Some(ende) => Ok(Lauf {
-                ok: ende.success(),
-                aus,
-                fehler,
-            }),
-            None => Err(ErrorKind::TimedOut.into()),
-        }
+        let ende = ende?;
+        Ok(Lauf {
+            ok: ende.success(),
+            aus,
+            fehler,
+        })
     })
 }
 
@@ -116,6 +119,8 @@ pub fn webseite(url: &str) -> R<String> {
     befehl.args([
         "-fsSL",
         "--proto",
+        "=https",
+        "--proto-redir",
         "=https",
         "--max-time",
         "20",

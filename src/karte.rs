@@ -230,6 +230,8 @@ impl Karte {
     /// `teilweise`: einzelne tote Nummern sind erlaubt, der Rest der Antwort zählt.
     pub fn gh(&self, query: &str, variablen: Value, teilweise: bool) -> R<Value> {
         let koerper = json!({"query": query, "variables": variablen}).to_string();
+        // Bei einer Teilantwort zählt nur, wenn jeder Fehler ein toter Verweis ist
+        let nur_tote = |v: &Value| liste(&v["errors"]).iter().all(|f| f["type"] == "NOT_FOUND");
         let mut fehler = Fehler::Andere(String::new());
         for versuch in 0..3 {
             if versuch > 0 {
@@ -245,7 +247,9 @@ impl Karte {
             };
             if lauf.ok || teilweise {
                 match serde_json::from_str::<Value>(&lauf.aus) {
-                    Ok(mut v) if v["data"].is_object() => return Ok(v["data"].take()),
+                    Ok(mut v) if v["data"].is_object() && (!teilweise || nur_tote(&v)) => {
+                        return Ok(v["data"].take());
+                    }
                     _ if lauf.ok => return Err("Antwort von GitHub nicht lesbar".into()),
                     _ => {}
                 }
@@ -299,7 +303,9 @@ impl Karte {
             if !f(&antwort)? || info["hasNextPage"] != true {
                 return Ok(());
             }
-            variablen["nach"] = info["endCursor"].clone();
+            // Ohne Cursor bekäme GitHub dieselbe erste Seite immer wieder
+            let nach = info["endCursor"].as_str().filter(|c| !c.is_empty());
+            variablen["nach"] = Value::from(nach.ok_or("Seite ohne endCursor")?);
         }
     }
 
@@ -1335,6 +1341,21 @@ mod tests {
     }
 
     #[test]
+    fn ohne_cursor_kein_endloses_blaettern() {
+        let aufrufe = Arc::new(AtomicU32::new(0));
+        let zaehler = Arc::clone(&aufrufe);
+        let karte = Karte::probe(move |_, _| {
+            zaehler.fetch_add(1, Relaxed);
+            let info = json!({"hasNextPage": true, "endCursor": null});
+            Ok(json!({"repository": {"pullRequests": {"nodes": [], "pageInfo": info}}}))
+        });
+        let ergebnis =
+            karte.seiten("query{x}", json!({}), "/repository/pullRequests", |_| Ok(true));
+        assert!(ergebnis.is_err());
+        assert_eq!(aufrufe.load(Relaxed), 1);
+    }
+
+    #[test]
     fn nachbarn() {
         let dateien = |l: &[(&str, &[&str])]| -> Dateien {
             l.iter()
@@ -1636,6 +1657,26 @@ mod tests {
         assert_eq!(
             karte.gh("query{x}", json!({}), false),
             Err(Fehler::Hilfe("gh-login"))
+        );
+        assert_eq!(aufrufe.load(Relaxed), 1);
+    }
+
+    #[test]
+    fn teilantwort_nur_mit_toten_nummern() {
+        let (karte, aufrufe) = scheitert(
+            "",
+            r#"{"data": {"x1": {"e": null}}, "errors": [{"type": "SERVICE_UNAVAILABLE"}]}"#,
+        );
+        assert!(karte.gh("query{x}", json!({}), true).is_err());
+        assert_eq!(aufrufe.load(Relaxed), 3);
+
+        let (karte, aufrufe) = scheitert(
+            "",
+            r#"{"data": {"x1": {"e": null}}, "errors": [{"type": "NOT_FOUND"}]}"#,
+        );
+        assert_eq!(
+            karte.gh("query{x}", json!({}), true),
+            Ok(json!({"x1": {"e": null}}))
         );
         assert_eq!(aufrufe.load(Relaxed), 1);
     }
