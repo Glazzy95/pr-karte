@@ -42,10 +42,10 @@ The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, 
 
 ## Good to know
 
-- While the page is open, it checks your items every 2 minutes and loads changes every 30. The first load takes a few minutes for large projects.
-- GitHub allows 5000 points per hour, shared by everything that uses your login. Craft Status costs about one point for every two open PRs, so projects with many PRs refresh less often. The tool pauses the large refresh when fewer than 1500 points are left.
+- While the page is open, it checks your items every 2 minutes (every 10 minutes while fewer than 1500 points are left) and loads changes every 30. The first load takes a few minutes for large projects.
+- GitHub allows 5000 points per hour, shared by everything that uses your login. Craft Status costs about one point for every two open PRs, so projects with many PRs refresh less often. The tool pauses the large refresh on its timer when fewer than 1500 points are left. Reloading with the button or starting the tool does not wait for that; only Craft Status stops early, at 1000 points.
 - "Approved" counts only reviews by people with write access.
-- Your choice, the data and the log stay on your computer: in `%LOCALAPPDATA%\pr-karte` on Windows, `~/Library/Application Support/pr-karte` on macOS and `~/.local/share/pr-karte` on Linux. `--ordner PATH` picks another folder; `pr-karte.cmd` uses its own folder, as version 2 did.
+- Your choice, the data and the log stay on your computer: in `%LOCALAPPDATA%\pr-karte` on Windows, `~/Library/Application Support/pr-karte` on macOS and on Linux `$XDG_DATA_HOME/pr-karte` if `XDG_DATA_HOME` is set to an absolute path, otherwise `~/.local/share/pr-karte`. `--ordner PATH` picks another folder; `pr-karte.cmd` uses its own folder, as version 2 did.
 - Load everything again: stop PR-Karte, then run `pr-karte --neu` (or `pr-karte.cmd --neu`). All options: `pr-karte --help`. Tests: `cargo test`.
 
 ## License and credits
@@ -94,10 +94,10 @@ Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum B
 
 ### Gut zu wissen
 
-- Solange die Seite offen ist, prüft sie deine Punkte alle 2 Minuten und lädt Änderungen alle 30. Das erste Laden dauert bei großen Projekten einige Minuten.
-- GitHub erlaubt 5000 Punkte je Stunde, gemeinsam für alles, was deine Anmeldung nutzt. Craft Status kostet etwa einen Punkt je zwei offene PRs, darum kommen Projekte mit vielen PRs seltener dran. Unter 1500 Punkten Rest pausiert das große Aktualisieren.
+- Solange die Seite offen ist, prüft sie deine Punkte alle 2 Minuten (unter 1500 Punkten Rest alle 10 Minuten) und lädt Änderungen alle 30. Das erste Laden dauert bei großen Projekten einige Minuten.
+- GitHub erlaubt 5000 Punkte je Stunde, gemeinsam für alles, was deine Anmeldung nutzt. Craft Status kostet etwa einen Punkt je zwei offene PRs, darum kommen Projekte mit vielen PRs seltener dran. Unter 1500 Punkten Rest pausiert das große Aktualisieren nach Zeitplan. Neu laden per Knopf und der Start laufen trotzdem durch; nur Craft Status hört schon bei 1000 Punkten auf.
 - „Freigegeben“ zählt nur Reviews von Leuten mit Schreibrecht.
-- Deine Auswahl, die Daten und das Log bleiben auf deinem Rechner: unter Windows in `%LOCALAPPDATA%\pr-karte`, unter macOS in `~/Library/Application Support/pr-karte`, unter Linux in `~/.local/share/pr-karte`. `--ordner PFAD` wählt einen anderen Ordner; `pr-karte.cmd` nimmt seinen eigenen, wie Version 2.
+- Deine Auswahl, die Daten und das Log bleiben auf deinem Rechner: unter Windows in `%LOCALAPPDATA%\pr-karte`, unter macOS in `~/Library/Application Support/pr-karte`, unter Linux in `$XDG_DATA_HOME/pr-karte`, wenn `XDG_DATA_HOME` ein absoluter Pfad ist, sonst in `~/.local/share/pr-karte`. `--ordner PFAD` wählt einen anderen Ordner; `pr-karte.cmd` nimmt seinen eigenen, wie Version 2.
 - Alles neu laden: die PR-Karte beenden, dann `pr-karte --neu` (oder `pr-karte.cmd --neu`) starten. Alle Optionen: `pr-karte --help`. Tests: `cargo test`.
 - Lizenz: MIT. Quellen und Versionen stehen oben auf Englisch.
 - Version 3.0.0 (2026-12-26): neu in Rust geschrieben, Python ist nicht mehr nötig. Seite und Daten sind wie in 2.2.1. Mit `pr-karte.cmd` gilt deine bisherige Auswahl weiter.
