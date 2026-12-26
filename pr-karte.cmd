@@ -12,4 +12,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-start "PR-Karte" /min cargo run --release --locked --quiet -- --ordner "%~dp0." %*
+rem Bei einem Laufzeitfehler bleibt das Fenster offen, damit die Meldung lesbar ist
+start "PR-Karte" /min cmd /c "cargo run --release --locked --quiet -- --ordner "%~dp0." %* || pause"

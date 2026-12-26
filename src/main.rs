@@ -10,12 +10,13 @@ mod roadmap;
 mod zeit;
 
 use std::env;
-use std::io::ErrorKind;
-use std::net::TcpListener;
+use std::io::{ErrorKind, Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::Arc;
 use std::thread;
+use std::time::Duration;
 
 use clap::Parser;
 use tiny_http::Server;
@@ -38,6 +39,7 @@ struct Args {
     /// Ordner für Daten und Log / folder for data and log
     #[arg(long, value_name = "PFAD")]
     ordner: Option<PathBuf>,
+    // Port 0 wählt einen zufälligen Port, den der Dienst nicht kennt (Host-Prüfung)
     #[arg(long, default_value_t = 47835)]
     port: u16,
 }
@@ -78,8 +80,38 @@ fn oeffne(adresse: &str) {
     }
 }
 
+/// Fragt `/status` ab: nur eine PR-Karte antwortet dort mit ihrem Status-JSON.
+fn ist_pr_karte(port: u16) -> bool {
+    let ziel = SocketAddr::from(([127, 0, 0, 1], port));
+    let Ok(mut leitung) = TcpStream::connect_timeout(&ziel, Duration::from_secs(1)) else {
+        return false;
+    };
+    let frist = Some(Duration::from_secs(2));
+    if leitung.set_read_timeout(frist).is_err() || leitung.set_write_timeout(frist).is_err() {
+        return false;
+    }
+    // Der Host muss stimmen, sonst weist der Dienst die Anfrage ab
+    let anfrage = format!(
+        "GET /status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    );
+    if leitung.write_all(anfrage.as_bytes()).is_err() {
+        return false;
+    }
+    let mut roh = Vec::new();
+    // Ein Timeout nach der Antwort ist kein Fehler; gezählt wird, was angekommen ist
+    let _ = leitung.read_to_end(&mut roh);
+    let antwort = String::from_utf8_lossy(&roh);
+    antwort.starts_with("HTTP/1.")
+        && antwort.split_whitespace().nth(1) == Some("200")
+        && antwort.contains("\"version\"")
+}
+
 fn main() -> ExitCode {
     let a = Args::parse();
+    if a.port == 0 {
+        eprintln!("--port 0 geht nicht / --port 0 is not usable, please pick a port");
+        return ExitCode::from(2);
+    }
     let Some(ordner) = a.ordner.or_else(datenordner) else {
         eprintln!("Kein Datenordner, bitte --ordner angeben / no data folder, please use --ordner");
         return ExitCode::from(2);
@@ -113,6 +145,13 @@ fn main() -> ExitCode {
     let leitung = match TcpListener::bind(("127.0.0.1", a.port)) {
         Ok(leitung) => leitung,
         Err(e) if e.kind() == ErrorKind::AddrInUse => {
+            if !ist_pr_karte(a.port) {
+                eprintln!(
+                    "Port {}: belegt von einem anderen Programm / in use by another program",
+                    a.port
+                );
+                return ExitCode::FAILURE;
+            }
             println!("Läuft schon / already running: {adresse}");
             if a.neu {
                 println!(
@@ -148,4 +187,34 @@ fn main() -> ExitCode {
     }
     dienst::bediene(&server, a.port, &karte);
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ein Scheinprogramm auf einem freien Port, das genau diese Antwort schickt.
+    fn scheinantwort(antwort: &'static [u8]) -> u16 {
+        let leitung = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = leitung.local_addr().unwrap().port();
+        thread::spawn(move || {
+            let (mut verbindung, _) = leitung.accept().unwrap();
+            let mut anfrage = [0u8; 512];
+            let _ = verbindung.read(&mut anfrage);
+            let _ = verbindung.write_all(antwort);
+        });
+        port
+    }
+
+    #[test]
+    fn fremder_dienst_ist_keine_pr_karte() {
+        let port = scheinantwort(b"HTTP/1.1 200 OK\r\n\r\n<html>fremd</html>");
+        assert!(!ist_pr_karte(port));
+    }
+
+    #[test]
+    fn status_mit_version_ist_pr_karte() {
+        let port = scheinantwort(b"HTTP/1.1 200 OK\r\n\r\n{\"version\":\"3.0.0\"}");
+        assert!(ist_pr_karte(port));
+    }
 }
