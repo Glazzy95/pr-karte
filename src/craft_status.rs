@@ -14,11 +14,11 @@ use crate::karte::{Karte, ORG};
 use crate::quelle::{R, autor, ist_bot, knoten, parallel, text, zahl};
 use crate::{re, zeit};
 
-// shortcut: nur die 40 neuesten Gespräche je PR; seitenweise laden, falls ein älteres offenes den Stand verfälscht
+// shortcut: nur die 40 neuesten Gespräche und 60 Prüfungen je PR; fehlen welche, steht „partial“ im Stand
 const PR_FELDER: &str = "number title isDraft mergeable reviewDecision headRefOid repository{name}
-latestOpinionatedReviews(first:10){nodes{state commit{oid}}}
-reviewThreads(last:40){nodes{isResolved isOutdated comments(first:1){nodes{author{login __typename} body}}}}
-commits(last:1){nodes{commit{statusCheckRollup{contexts(first:60){nodes{
+latestOpinionatedReviews(first:10,writersOnly:true){nodes{state commit{oid}}}
+reviewThreads(last:40){totalCount nodes{isResolved isOutdated comments(first:1){nodes{author{login __typename} body}}}}
+commits(last:1){nodes{commit{statusCheckRollup{contexts(first:60){totalCount nodes{
 ...on CheckRun{name status conclusion} ...on StatusContext{context state}}}}}}}";
 const KOMMENTAR: &str = "author{login __typename} createdAt url bodyText";
 const Q_ISSUES: &str =
@@ -181,6 +181,11 @@ fn ist_flag(text: &str) -> bool {
     false
 }
 
+/// Wie viele Einträge GitHub zusätzlich hat, die die Abfrage nicht mitgeliefert hat.
+fn fehlt(liste: &Value, geladen: usize) -> usize {
+    (liste["totalCount"].as_u64().unwrap_or(0) as usize).saturating_sub(geladen)
+}
+
 /// Wahrheitstabelle aus Craft Status: Stand `k` und Gründe `w` als [Kürzel, Anzahl].
 pub fn pr_stand(n: &Value) -> R<Value> {
     let commits = knoten(n, "commits")?;
@@ -193,6 +198,8 @@ pub fn pr_stand(n: &Value) -> R<Value> {
     } else {
         knoten(rollup, "contexts")?
     };
+    // Fehlende Prüfungen könnten rot sein; dann ist der Stand nicht „fertig“
+    let ungeladen_checks = fehlt(&rollup["contexts"], kontexte.len());
     for c in kontexte {
         let erstes = |felder: &[&str]| {
             felder
@@ -213,8 +220,10 @@ pub fn pr_stand(n: &Value) -> R<Value> {
     let fehler = zaehlt.iter().filter(|s| FEHLER.contains(s)).count();
     let laeuft = zaehlt.iter().filter(|s| laufend(s)).count();
 
+    let faeden = knoten(n, "reviewThreads")?;
+    let ungeladen = ungeladen_checks + fehlt(&n["reviewThreads"], faeden.len());
     let (mut flags, mut gespraeche) = (0, 0);
-    for t in knoten(n, "reviewThreads")? {
+    for &t in &faeden {
         let beitraege = knoten(t, "comments")?;
         let Some(erster) = beitraege.first() else {
             continue;
@@ -230,6 +239,7 @@ pub fn pr_stand(n: &Value) -> R<Value> {
     }
 
     let abgelehnt = n["reviewDecision"] == "CHANGES_REQUESTED";
+    // Freigaben ohne Schreibrecht filtert die Abfrage schon mit writersOnly
     let frei = n["reviewDecision"] == "APPROVED"
         && knoten(n, "latestOpinionatedReviews")?
             .iter()
@@ -252,6 +262,7 @@ pub fn pr_stand(n: &Value) -> R<Value> {
         ("cirun", laeuft),
         ("rabbit", hase_laeuft.into()),
         ("merge", (n["mergeable"] == "UNKNOWN").into()),
+        ("partial", ungeladen),
     ]);
     let stand = if n["isDraft"] == true {
         "draft"
@@ -710,6 +721,38 @@ mod tests {
         assert_eq!(mit(json!({"commits": {"nodes": []}}))["k"], "noci");
         // Fehlt ein Feld, fällt der Teil aus, statt still leer zu werden
         assert!(pr_stand(&json!({"commits": {"nodes": []}})).is_err());
+    }
+
+    #[test]
+    fn abgeschnitten_ist_nicht_fertig() {
+        // Die Abfrage muss Freigaben filtern und die Zahlen mitnehmen, sonst fehlt beides im Stand
+        assert!(PR_FELDER.contains("latestOpinionatedReviews(first:10,writersOnly:true)"));
+        assert!(PR_FELDER.contains("contexts(first:60){totalCount"));
+        assert!(PR_FELDER.contains("reviewThreads(last:40){totalCount"));
+        let pr = |rollup: Value, faeden: Value| {
+            let freigabe = json!({"nodes": [{"state": "APPROVED", "commit": {"oid": "neu"}}]});
+            json!({
+                "isDraft": false, "mergeable": "MERGEABLE", "reviewDecision": "APPROVED",
+                "headRefOid": "neu", "latestOpinionatedReviews": freigabe,
+                "reviewThreads": faeden,
+                "commits": {"nodes": [{"commit": {"statusCheckRollup": rollup}}]},
+            })
+        };
+        // 60 von 61 Prüfungen geladen, alle grün: nicht „Bereit zum Mergen“
+        let alle: Vec<Value> = (0..60)
+            .map(|_| json!({"name": "CI", "conclusion": "SUCCESS"}))
+            .collect();
+        let mehr = json!({"contexts": {"totalCount": 61, "nodes": alle}});
+        let p = pr_stand(&pr(mehr, json!({"nodes": []}))).unwrap();
+        assert_eq!((&p["k"], &p["w"]), (&json!("checking"), &json!([["partial", 1]])));
+        // 41 Gespräche, davon 40 geladen und alle erledigt
+        let alt: Vec<Value> = (0..40)
+            .map(|_| json!({"isResolved": true, "isOutdated": false, "comments": {"nodes": []}}))
+            .collect();
+        let faeden = json!({"totalCount": 41, "nodes": alt});
+        let ci = json!({"contexts": {"nodes": [{"name": "CI", "conclusion": "SUCCESS"}]}});
+        let p = pr_stand(&pr(ci, faeden)).unwrap();
+        assert_eq!((&p["k"], &p["w"]), (&json!("checking"), &json!([["partial", 1]])));
     }
 
     fn k(wer: &str, zeit: &str, text: &str) -> Value {

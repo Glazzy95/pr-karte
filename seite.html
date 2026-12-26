@@ -1345,6 +1345,7 @@
             cirun: () => "CI running",
             rabbit: () => "CodeRabbit reviewing",
             merge: () => "GitHub still checking for conflicts",
+            partial: (n) => `${n} more not loaded`,
           },
           fixFirst: "Fix first",
           stage: {
@@ -1558,6 +1559,7 @@
             cirun: () => "CI läuft",
             rabbit: () => "CodeRabbit prüft noch",
             merge: () => "GitHub prüft noch auf Konflikte",
+            partial: (n) => `${n} weitere nicht geladen`,
           },
           fixFirst: "Zuerst beheben",
           stage: {
@@ -2700,7 +2702,7 @@
 
       const craftZu = (p) => d.craft?.prs[id(p)];
       const craftText = (c) => [t("stands")[c.k], ...c.w.map(([k, n]) => t("why")[k](n))].join(", ");
-      const GRUND = { conflict: "conflict", talks: "doing", cirun: "idle", rabbit: "idle", merge: "idle" };
+      const GRUND = { conflict: "conflict", talks: "doing", cirun: "idle", rabbit: "idle", merge: "idle", partial: "idle" };
       const marken = (c) =>
         el(
           "div",
