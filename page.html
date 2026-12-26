@@ -1786,7 +1786,7 @@
               el(
                 "div",
                 {},
-                el("button", { type: "button", on: () => setState({ suche: n }) }, n),
+                el("button", { type: "button", id: `person-${n}`, on: () => setState({ suche: n }) }, n),
                 el("div", { class: "num" }, t("count")(l.length, is.length)),
                 z.projekt === "all"
                   ? el("div", { class: "meta" }, [...new Set([...l, ...is].map((x) => x.r))].slice(0, 4).join(", "))
@@ -3123,7 +3123,7 @@
         };
         return el(
           "div",
-          {},
+          { class: "picker" },
           title(t("pickHead")),
           el("p", { class: "meta" }, t("pickText")(d.ich)),
           el(
@@ -3212,6 +3212,13 @@
         const own = PROJECT_ONLY.filter((a) => included && (a !== "roadmap" || plan(z.projekt)));
         const view = forMe ? "me" : PROJECT_ONLY.includes(z.ansicht) && !own.includes(z.ansicht) ? "map" : z.ansicht;
         const active = document.activeElement;
+        const controls = () => [...$("content").querySelectorAll("a, button, summary, input")];
+        const sameLink = (l) => l.filter((e) => e.href && e.href === active.href);
+        const before = controls();
+        const row = active.closest("li");
+        const spot = before.findIndex((e) => e === active || row?.contains(e));
+        const nth = sameLink(before).indexOf(active);
+        const leftPicker = active.closest(".picker");
         const button = (field, w, on) =>
           el(
             "button",
@@ -3260,7 +3267,7 @@
           $("search").hidden = true;
           $("content").className = "";
           $("content").replaceChildren(instead());
-          if (!active.isConnected) $(active.id)?.focus({ preventScroll: true });
+          if (!active.isConnected) ($(active.id) || (leftPicker && $("choose")))?.focus({ preventScroll: true });
           return;
         }
         const newCount = openItems().filter(isNew).length;
@@ -3292,10 +3299,17 @@
         }[view];
         $("content").replaceChildren(...(build ? [build()] : prView(view)));
 
-        if (!active.isConnected)
-          (active.id ? $(active.id) : active.href && [...document.links].find((a) => a.href === active.href))?.focus({
-            preventScroll: true,
-          });
+        if (active.isConnected) return;
+        const after = controls();
+        const same = leftPicker ? $("choose") : active.id ? $(active.id) : sameLink(after)[nth];
+        if (active.closest("details")?.open) same?.closest("details")?.setAttribute("open", "");
+        same?.focus({ preventScroll: true });
+        if (spot < 0 || (same && document.activeElement === same)) return;
+        const visible = (e) => e.checkVisibility?.() ?? true;
+        const next = after.slice(spot).find(visible) || after.findLast(visible);
+        const place = next?.closest("li") || next;
+        if (place?.matches("li")) place.tabIndex = -1;
+        place?.focus({ preventScroll: true });
       }
 
       function prView(view) {

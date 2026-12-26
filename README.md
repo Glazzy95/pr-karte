@@ -57,6 +57,7 @@ The page runs at http://127.0.0.1:47835/ and only on your computer. To stop it, 
 
 ## Versions
 
+- 3.0.2 (2026-12-26): the keyboard focus stays in place after "Done", "Show more" and "Mark all as seen" (#17).
 - 3.0.1 (2026-12-26): all code is in English. New option names `--reload`, `--dir`, `--fetch-only`, `--no-browser`; the old ones still work. Many fixes by FredApps (#2 to #18), among them: Craft Status shows when checks or threads were not loaded, two tabs keep each other's ticks, a port used by another program is reported. Oversized requests no longer pile up open connections. Your data stays as it is.
 - 3.0.0 (2026-12-26): rewritten in Rust, Python is no longer needed. Same page and same data as 2.2.1. Existing choices keep working with `pr-karte.cmd`.
 - 2.2.1 (2026-12-26): reads the newest 40 review threads of a PR instead of the oldest, "For me" loads again for people with very many PRs and says when it cannot check everything, keeps the SoundCraft roadmap fresh when the plan site is down.
@@ -101,6 +102,7 @@ Die Seite läuft unter http://127.0.0.1:47835/ und nur auf deinem Rechner. Zum B
 - Deine Auswahl, die Daten und das Log bleiben auf deinem Rechner: unter Windows in `%LOCALAPPDATA%\pr-karte`, unter macOS in `~/Library/Application Support/pr-karte`, unter Linux in `$XDG_DATA_HOME/pr-karte`, wenn `XDG_DATA_HOME` ein absoluter Pfad ist, sonst in `~/.local/share/pr-karte`. `--dir PFAD` wählt einen anderen Ordner; `pr-karte.cmd` nimmt seinen eigenen, wie Version 2.
 - Alles neu laden: die PR-Karte beenden, dann `pr-karte --reload` (oder `pr-karte.cmd --reload`) starten. Alle Optionen: `pr-karte --help`. Tests: `cargo test`. Gründe hinter dem Code (Englisch): [DESIGN.md](DESIGN.md).
 - Lizenz: MIT. Quellen und Versionen stehen oben auf Englisch.
+- Version 3.0.2 (2026-12-26): Der Tastaturfokus bleibt nach „Erledigt“, „Weitere zeigen“ und „Alles als gesehen markieren“ an seiner Stelle (#17).
 - Version 3.0.1 (2026-12-26): Der Code ist jetzt ganz auf Englisch. Neue Namen der Optionen: `--reload`, `--dir`, `--fetch-only`, `--no-browser`; die alten gelten weiter. Viele Korrekturen von FredApps (#2 bis #18), darunter: Craft Status zeigt, wenn Prüfungen oder Gespräche nicht geladen wurden, zwei Tabs behalten gegenseitig ihre Haken, ein fremdes Programm auf dem Port wird gemeldet. Übergroße Anfragen sammeln keine offenen Verbindungen mehr an. Deine Daten bleiben gleich.
 - Version 3.0.0 (2026-12-26): neu in Rust geschrieben, Python ist nicht mehr nötig. Seite und Daten sind wie in 2.2.1. Mit `pr-karte.cmd` gilt deine bisherige Auswahl weiter.
 - Version 2.2.1 (2026-12-26): liest die neuesten 40 Gespräche je PR statt der ältesten, lädt „Für mich“ auch bei sehr vielen PRs, sagt, wenn nicht alles geprüft ist, und hält die SoundCraft-Roadmap aktuell, wenn die Plan-Seite ausfällt.

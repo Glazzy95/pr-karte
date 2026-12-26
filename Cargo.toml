@@ -1,6 +1,6 @@
 [package]
 name = "pr-karte"
-version = "3.0.1"
+version = "3.0.2"
 edition = "2024"
 rust-version = "1.88"
 description = "Local page with the open pull requests, roadmaps and your to-dos of the open-source Craft apps"

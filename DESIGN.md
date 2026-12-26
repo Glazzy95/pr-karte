@@ -44,7 +44,7 @@ The code has no comments. This file keeps the reasons and measured limits that t
 - **`el` adds text from GitHub only as text nodes,** never as HTML, so titles and comments cannot run code.
 - **`stamp`:** a ticked item is ticked only for this state. A new comment, push or reason brings it back.
 - **`freeView`:** taken packages and bugs also block their issue. The data only shows "no PR, nobody assigned", and the page says so.
-- **`render` rebuilds the page and then restores the keyboard focus,** which would be lost otherwise.
+- **`render` rebuilds the page and then restores the keyboard focus,** which would be lost otherwise. If the focused control is gone or hidden, the row that took its place gets the focus (outside of lists: the next control). The row and not its button, so that a held Enter key does not tick the whole list.
 - **Clips on the roadmap are not tab stops.** The keyboard uses the lane heads; otherwise there would be more than 100 stops.
 - **Tabs share ticks, not the project.** A `storage` event takes over `weg`, `gesehen` and `lang`; with `projekt`, switching in one tab would switch all others.
 
