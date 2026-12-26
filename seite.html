@@ -1858,7 +1858,11 @@
         return [
           el("ul", { class: klasse }, ...l.slice(0, n).map(bau)),
           l.length > n
-            ? el("button", { type: "button", on: mehr }, t("more")(Math.min(BRETT_SEITE, l.length - n)))
+            ? el(
+                "button",
+                { type: "button", id: `mehr-${s}`, on: mehr },
+                t("more")(Math.min(BRETT_SEITE, l.length - n)),
+              )
             : null,
         ];
       }
@@ -3059,6 +3063,8 @@
                 "button",
                 {
                   type: "button",
+                  // Fokus nach dem Neubau auf genau diesen Knopf zurücksetzen
+                  id: `erledigt-${id(p)}`,
                   class: "erledigt",
                   "aria-label": `${t(abgehakt(p) ? "untick" : "tick")}: ${id(p)}`,
                   on: () => {
@@ -3245,8 +3251,15 @@
         Object.assign(z, neu);
         zeigt = {};
         $("suche").value = z.suche;
-        const { suche, ...merken } = z;
-        localStorage.setItem("pr-karte-2", JSON.stringify(merken));
+        // Nur die geänderten Schlüssel schreiben, sonst überschreibt dieser Tab fremde Änderungen
+        const { suche, ...geaendert } = neu;
+        let alt = {};
+        try {
+          alt = JSON.parse(localStorage.getItem("pr-karte-2") || "{}");
+        } catch {
+          /* kaputter Speicher: wird ersetzt */
+        }
+        localStorage.setItem("pr-karte-2", JSON.stringify({ ...alt, ...geaendert }));
         zeichne();
       }
 
@@ -3475,6 +3488,17 @@
         });
       for (const art of ["pointerover", "focusin"]) document.addEventListener(art, tipp);
       document.addEventListener("scroll", () => ($("tipp").hidden = true), { passive: true });
+      // Ein anderer Tab hat geschrieben: dessen Ticks übernehmen, bevor dieser Tab neu rechnet
+      window.addEventListener("storage", (e) => {
+        if (e.key !== "pr-karte-2" || !e.newValue) return;
+        try {
+          const neu = JSON.parse(e.newValue);
+          for (const k of ["weg", "gesehen", "lang", "projekt"]) if (k in neu) z[k] = neu[k];
+        } catch {
+          return;
+        }
+        zeichne();
+      });
       zeichne();
       takt();
     </script>
